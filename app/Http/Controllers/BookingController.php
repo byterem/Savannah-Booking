@@ -28,6 +28,30 @@ class BookingController extends Controller
     {
         $booking = Booking::where('cancel_token', $token)->firstOrFail();
 
-        return view('booked', ['booking' => $booking, 'cfg' => config('restaurant')]);
+        return view('booked', [
+            'booking' => $booking,
+            'cfg' => config('restaurant'),
+            'canCancel' => $this->bookings->canDinerCancel($booking),
+        ]);
+    }
+
+    public function cancel(string $token)
+    {
+        $booking = Booking::where('cancel_token', $token)->firstOrFail();
+
+        if ($booking->status === 'cancelled') {
+            return redirect()->route('booking.show', $token)
+                ->with('status', 'This booking is already cancelled.');
+        }
+
+        if (! $this->bookings->canDinerCancel($booking)) {
+            return redirect()->route('booking.show', $token)
+                ->with('error', 'Please call us to change this booking.');
+        }
+
+        $booking->update(['status' => 'cancelled']);
+
+        return redirect()->route('booking.show', $token)
+            ->with('status', 'Your booking is cancelled. The tables are free again.');
     }
 }

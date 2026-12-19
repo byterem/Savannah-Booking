@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\BlockedDay;
 use App\Models\Booking;
 use App\Models\DiningTable;
 use Carbon\Carbon;
@@ -33,6 +34,9 @@ class BookingService
         $end = $start->copy()->addMinutes($cfg['hold_minutes']);
         $size = (int) $data['party_size'];
 
+        if (BlockedDay::where('date', $start->toDateString())->exists()) {
+            $this->fail('date', 'Sorry, that day is not available for bookings. Please pick another date.');
+        }
         if (! in_array($start->dayOfWeek, $cfg['open_days'], true)) {
             $this->fail('date', 'We are closed on that day. Please pick Tuesday to Sunday.');
         }
@@ -67,6 +71,18 @@ class BookingService
 
             return $booking;
         });
+    }
+
+    /** A diner can cancel through their link until the free cancel window before the booking. */
+    public function canDinerCancel(Booking $booking): bool
+    {
+        if ($booking->status === 'cancelled') {
+            return false;
+        }
+
+        $deadline = $booking->starts_at->copy()->subHours(config('restaurant.free_cancel_hours'));
+
+        return now()->lessThanOrEqualTo($deadline);
     }
 
     /** Free tables for this time slot that seat the party, or null if there are none. */
