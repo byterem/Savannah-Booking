@@ -3,35 +3,18 @@
 @section('title', 'Calendar')
 
 @section('content')
-    <h1>Calendar</h1>
+    <h1 class="mb-5 mt-2 font-serif text-[38px] font-bold leading-tight desk:mb-6 desk:text-[42px]">Calendar</h1>
 
-    <form method="GET" action="{{ route('owner.calendar') }}" class="date-picker">
-        <label for="date">Pick a date</label>
-        <input id="date" type="date" name="date" value="{{ $day->toDateString() }}">
-        <button type="submit" class="btn btn-primary">Show</button>
-        @error('date')<div class="error">{{ $message }}</div>@enderror
+    <form method="GET" action="{{ route('owner.calendar') }}" class="mb-6 flex flex-wrap items-end gap-2 desk:gap-3">
+        <x-field label="Pick a date" for="date" :error="$errors->first('date')" class="w-full desk:w-auto">
+            <x-input id="date" type="date" name="date" value="{{ $day->toDateString() }}" class="min-w-[160px] desk:w-auto" />
+        </x-field>
+        <x-button class="w-auto px-6">Show</x-button>
     </form>
 
-    <p class="day-label" style="font-size: 18px; font-weight: 600; margin: 0 0 14px;">{{ $day->format('l j F Y') }}</p>
+    <p class="mb-3.5 text-lg font-semibold">{{ $day->format('l j F Y') }}</p>
 
-    <div class="stats">
-        <div class="stat">
-            <b>{{ $stats['bookings'] }}</b>
-            <span>bookings</span>
-        </div>
-        <div class="stat">
-            <b>{{ $stats['guests'] }}</b>
-            <span>guests</span>
-        </div>
-        <div class="stat tables-stat">
-            <b>{{ $stats['tables_in_use'] }} of {{ \App\Models\DiningTable::count() }}</b>
-            <span>tables in use</span>
-        </div>
-        <div class="stat">
-            <b>{{ $stats['to_confirm'] }}</b>
-            <span>to confirm</span>
-        </div>
-    </div>
+    <x-day-stats :stats="$stats" />
 
     @include('owner._bookings', ['bookings' => $bookings, 'day' => $day, 'includeDate' => true])
 @endsection
