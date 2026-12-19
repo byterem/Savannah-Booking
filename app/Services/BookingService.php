@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\BlockedDay;
 use App\Models\Booking;
 use App\Models\DiningTable;
 use Carbon\Carbon;
@@ -67,6 +68,18 @@ class BookingService
 
             return $booking;
         });
+    }
+
+    /** A diner can cancel through their link until the free cancel window before the booking. */
+    public function canDinerCancel(Booking $booking): bool
+    {
+        if ($booking->status === 'cancelled') {
+            return false;
+        }
+
+        $deadline = $booking->starts_at->copy()->subHours(config('restaurant.free_cancel_hours'));
+
+        return now()->lessThanOrEqualTo($deadline);
     }
 
     /** Free tables for this time slot that seat the party, or null if there are none. */

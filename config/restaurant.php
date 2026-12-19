@@ -11,4 +11,6 @@ return [
     'auto_confirm_up_to' => 4,
     'deposit_from' => 8,
     'deposit_amount' => 5000,
+    // A diner can cancel through their link until this many hours before the booking time.
+    'free_cancel_hours' => 3,
 ];

@@ -3,7 +3,16 @@
         <span class="font-serif text-2xl font-bold text-brand">Savannah Grill</span>
 
         <div class="mt-8 rounded-card border border-line bg-card p-5 desk:mt-12">
-            @if ($booking->status === 'confirmed')
+            @if (session('status'))
+                <div class="mb-4 rounded-xl bg-brand-soft px-3.5 py-3 text-[15px] text-brand">{{ session('status') }}</div>
+            @endif
+            @if (session('error'))
+                <div class="mb-4 rounded-xl bg-warn-bg px-3.5 py-3 text-[15px] text-warn-ink">{{ session('error') }}</div>
+            @endif
+
+            @if ($booking->status === 'cancelled')
+                <h1 class="text-center font-serif text-3xl font-bold text-ink">Booking cancelled</h1>
+            @elseif ($booking->status === 'confirmed')
                 <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="h-8 w-8 text-white">
                         <path d="M5 13l4 4L19 7" />
@@ -23,7 +32,17 @@
                 @endif
             </div>
 
-            <p class="mt-5 text-sm text-muted">Save this page. You can use it to cancel later.</p>
+            @if ($booking->status === 'cancelled')
+                <p class="mt-5 rounded-xl bg-neutral-bg px-3.5 py-3 text-[15px] text-muted">This booking is cancelled.</p>
+            @elseif ($canCancel)
+                <form method="POST" action="{{ route('booking.cancel', $booking->cancel_token) }}" class="mt-5">
+                    @csrf
+                    <x-button variant="secondary" class="w-full">Cancel booking</x-button>
+                </form>
+                <p class="mt-4 text-sm text-muted">Save this page. You can use it to cancel later.</p>
+            @else
+                <p class="mt-5 rounded-xl bg-warn-bg px-3.5 py-3 text-[15px] text-warn-ink">Please call us to change this booking.</p>
+            @endif
         </div>
     </main>
 </x-layouts.guest>
