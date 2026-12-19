@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Owner;
 
 use App\Http\Controllers\Controller;
+use App\Models\BlockedDay;
 use App\Models\Booking;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -93,6 +94,8 @@ class DashboardController extends Controller
             'bookings' => $bookings,
             'stats' => $stats,
             'active' => $active,
+            'blockedToday' => BlockedDay::where('date', $day->toDateString())->first(),
+            'blockedDays' => BlockedDay::orderBy('date')->get(),
         ]);
     }
 

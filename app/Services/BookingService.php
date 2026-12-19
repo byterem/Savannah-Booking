@@ -34,6 +34,9 @@ class BookingService
         $end = $start->copy()->addMinutes($cfg['hold_minutes']);
         $size = (int) $data['party_size'];
 
+        if (BlockedDay::where('date', $start->toDateString())->exists()) {
+            $this->fail('date', 'Sorry, that day is not available for bookings. Please pick another date.');
+        }
         if (! in_array($start->dayOfWeek, $cfg['open_days'], true)) {
             $this->fail('date', 'We are closed on that day. Please pick Tuesday to Sunday.');
         }

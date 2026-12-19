@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BookingController;
+use App\Http\Controllers\Owner\BlockedDayController;
 use App\Http\Controllers\Owner\DashboardController;
 use Illuminate\Support\Facades\Route;
 
@@ -20,4 +21,6 @@ Route::middleware('auth')->prefix('owner')->name('owner.')->group(function () {
     Route::post('/bookings/{booking}/confirm', [DashboardController::class, 'confirm'])->name('bookings.confirm');
     Route::post('/bookings/{booking}/cancel', [DashboardController::class, 'cancel'])->name('bookings.cancel');
     Route::post('/bookings/{booking}/deposit', [DashboardController::class, 'deposit'])->name('bookings.deposit');
+    Route::post('/blocked-days', [BlockedDayController::class, 'store'])->name('blocked-days.store');
+    Route::delete('/blocked-days/{blockedDay}', [BlockedDayController::class, 'destroy'])->name('blocked-days.destroy');
 });
