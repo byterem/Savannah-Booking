@@ -46,6 +46,7 @@ Round 1 branch: `feature/diner-booking-form`
 ## 5. Commit messages
 
 `type: short summary in the present tense` (max about 72 characters). One logical change per commit. Never commit secrets or customer data.
+Commit after every finished change (one logical change per commit), not only at the end. Run the tests before each commit.
 
 ## 6. Pull requests
 
@@ -89,12 +90,31 @@ Commands: `php artisan test` and `./vendor/bin/pint --test`
 8. If unclear, ask one specific question.
 9. End every task with: what changed, how you tested it, what the human must check.
 10. Treat customer names and phone numbers as private. No real ones in logs or tests.
+11. Commit after every finished change using the `type: summary` format. When the whole task is done and tests pass, squash-merge the branch into `main`. Never leave finished work uncommitted.
 
 ## 11. Releases
 
 Tag releases `v0.1.0`, `v0.2.0`. Back up the database before each release. Write release notes in plain words.
 
-## 12. Folder map
+## 12. WhatsApp owner alert
+
+When a diner books, a queued job sends the owner a WhatsApp message with the date, time, party size, name, phone and whether the booking needs approval or a deposit. The job runs on the queue; run `php artisan queue:work` on the server so alerts are sent.
+
+Keys go in `.env` (never commit them):
+
+- `WHATSAPP_MODE` - `log` (default) writes the message to `storage/logs/laravel.log` and sends nothing. Use `cloud` for real messages.
+- `WHATSAPP_TOKEN` - access token from Meta.
+- `WHATSAPP_PHONE_ID` - phone number ID of the restaurant's WhatsApp number.
+- `OWNER_WHATSAPP_NUMBER` - the owner's number with country code, for example `254712345678`.
+
+How the client gets a WhatsApp Business account:
+
+1. Create a Meta Business account at business.facebook.com and a developer app at developers.facebook.com (type: Business).
+2. Add the **WhatsApp** product to the app. Meta gives a free test number to try it, or add the restaurant's own number under WhatsApp > API Setup.
+3. Copy the **Phone number ID** and create a permanent token under Business Settings > Users > System users (give it the `whatsapp_business_messaging` permission).
+4. Put the values in `.env`, set `WHATSAPP_MODE=cloud`, and run `php artisan queue:work`.
+
+## 13. Folder map
 
 ```
 docs/        scope and decisions

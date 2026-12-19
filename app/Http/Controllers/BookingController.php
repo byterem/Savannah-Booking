@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreBookingRequest;
+use App\Jobs\SendOwnerWhatsAppAlert;
 use App\Models\Booking;
 use App\Models\OpeningHour;
 use App\Services\BookingService;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 class BookingController extends Controller
 {
@@ -30,6 +33,16 @@ class BookingController extends Controller
     public function store(StoreBookingRequest $request)
     {
         $booking = $this->bookings->create($request->validated());
+
+        // The alert is a queued job, so a slow or failed WhatsApp message never blocks the booking.
+        try {
+            SendOwnerWhatsAppAlert::dispatch($booking->id);
+        } catch (Throwable $e) {
+            Log::warning('WhatsApp owner alert could not be sent', [
+                'booking_id' => $booking->id,
+                'error' => $e::class,
+            ]);
+        }
 
         return redirect()->route('booking.show', $booking->cancel_token);
     }
