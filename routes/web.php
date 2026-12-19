@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BookingController;
+use App\Http\Controllers\Owner\DashboardController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [BookingController::class, 'create'])->name('booking.create');
@@ -11,3 +12,11 @@ Route::get('/booking/{token}', [BookingController::class, 'show'])->name('bookin
 Route::get('/login', [LoginController::class, 'show'])->name('login');
 Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:10,1')->name('login.store');
 Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
+
+Route::middleware('auth')->prefix('owner')->name('owner.')->group(function () {
+    Route::get('/', [DashboardController::class, 'today'])->name('today');
+    Route::get('/calendar', [DashboardController::class, 'calendar'])->name('calendar');
+    Route::post('/bookings/{booking}/confirm', [DashboardController::class, 'confirm'])->name('bookings.confirm');
+    Route::post('/bookings/{booking}/cancel', [DashboardController::class, 'cancel'])->name('bookings.cancel');
+    Route::post('/bookings/{booking}/deposit', [DashboardController::class, 'deposit'])->name('bookings.deposit');
+});
