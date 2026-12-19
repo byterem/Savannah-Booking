@@ -2,8 +2,36 @@
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
+@source '../views/**/*.blade.php';
 
+/*
+ * Brand theme. Change colours, fonts, radius and spacing here to restyle the whole app.
+ */
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-serif: Georgia, 'Times New Roman', serif;
+
+    --color-cream: #faf6f0;
+    --color-ink: #1f2a24;
+    --color-muted: #6f6a60;
+    --color-brand: #1e4a3a;
+    --color-brand-soft: #e2efe6;
+    --color-brand-light: #d7e5dc;
+    --color-brand-pale: #eaf2ec;
+    --color-line: #e6ddcd;
+    --color-field: #d6c9b5;
+    --color-card: #ffffff;
+    --color-table-head: #f4ecdf;
+    --color-warn-bg: #fbe9cf;
+    --color-warn-ink: #9a5b00;
+    --color-neutral-bg: #eee9e0;
+    --color-danger: #b00020;
+
+    --radius-card: 14px;
+    --radius-field: 10px;
+    --radius-pill: 999px;
+
+    --spacing-page: 1.25rem;
+    --breakpoint-desk: 56.25rem;
 }
