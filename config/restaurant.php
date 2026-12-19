@@ -1,10 +1,7 @@
 <?php
 
 return [
-    // Carbon day numbers: 0 = Sunday, 1 = Monday ... 6 = Saturday. Closed Monday.
-    'open_days' => [0, 2, 3, 4, 5, 6],
-    'opens' => '11:00',
-    'closes' => '22:00',
+    // Opening hours live in the database (opening_hours table), edited by the owner.
     'hold_minutes' => 90,
     'slot_step_minutes' => 30,
     'max_party' => 12,

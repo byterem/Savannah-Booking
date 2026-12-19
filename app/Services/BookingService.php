@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\BlockedDay;
 use App\Models\Booking;
 use App\Models\DiningTable;
+use App\Models\OpeningHour;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -13,18 +14,45 @@ use Illuminate\Validation\ValidationException;
 
 class BookingService
 {
-    /** Time slots a diner can pick, e.g. 11:00 ... 20:30 (last one still ends by closing). */
-    public function slots(): array
+    /** Opening hours for a date, or null when that day is closed. */
+    public function hoursFor(Carbon $date): ?OpeningHour
     {
+        $hours = OpeningHour::where('day_of_week', $date->dayOfWeek)->first();
+
+        return $hours && $hours->isOpen() ? $hours : null;
+    }
+
+    /** Time slots a diner can pick on a date, e.g. 11:00 ... 20:30 (last one still ends by closing). */
+    public function slotsFor(Carbon $date): array
+    {
+        $hours = $this->hoursFor($date);
+        if ($hours === null) {
+            return [];
+        }
+
         $cfg = config('restaurant');
-        $slot = Carbon::createFromFormat('H:i', $cfg['opens']);
-        $close = Carbon::createFromFormat('H:i', $cfg['closes']);
+        $slot = Carbon::createFromFormat('H:i', $hours->opens);
+        $close = Carbon::createFromFormat('H:i', $hours->closes);
         $slots = [];
         while ($slot->copy()->addMinutes($cfg['hold_minutes'])->lte($close)) {
             $slots[] = $slot->format('H:i');
             $slot->addMinutes($cfg['slot_step_minutes']);
         }
         return $slots;
+    }
+
+    /** Today if it is open, otherwise the next open day. */
+    public function nextOpenDate(Carbon $from): Carbon
+    {
+        $day = $from->copy()->startOfDay();
+        for ($i = 0; $i < 8; $i++) {
+            if ($this->hoursFor($day) !== null) {
+                return $day;
+            }
+            $day->addDay();
+        }
+
+        return $from->copy()->startOfDay();
     }
 
     public function create(array $data): Booking
@@ -37,10 +65,10 @@ class BookingService
         if (BlockedDay::where('date', $start->toDateString())->exists()) {
             $this->fail('date', 'Sorry, that day is not available for bookings. Please pick another date.');
         }
-        if (! in_array($start->dayOfWeek, $cfg['open_days'], true)) {
-            $this->fail('date', 'We are closed on that day. Please pick Tuesday to Sunday.');
+        if ($this->hoursFor($start) === null) {
+            $this->fail('date', 'We are closed on that day. Please pick another day.');
         }
-        if (! in_array($start->format('H:i'), $this->slots(), true)) {
+        if (! in_array($start->format('H:i'), $this->slotsFor($start), true)) {
             $this->fail('time', 'Please pick one of the times shown.');
         }
         if ($start->isPast()) {

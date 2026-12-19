@@ -18,6 +18,9 @@
         <nav class="mt-8 flex flex-col gap-1.5">
             <x-nav-link variant="side" :href="route('owner.today')" :active="$active === 'today'">Today</x-nav-link>
             <x-nav-link variant="side" :href="route('owner.calendar')" :active="$active === 'calendar'">Calendar</x-nav-link>
+            @if (auth()->user()->isOwner())
+                <x-nav-link variant="side" :href="route('owner.settings')" :active="$active === 'settings'">Settings</x-nav-link>
+            @endif
         </nav>
         <form method="POST" action="{{ route('logout') }}" class="mt-auto">
             @csrf
@@ -52,6 +55,9 @@
 <nav class="fixed inset-x-0 bottom-0 flex gap-2 bg-cream px-4 pb-4 pt-3 desk:hidden">
     <x-nav-link :href="route('owner.today')" :active="$active === 'today'">Today</x-nav-link>
     <x-nav-link :href="route('owner.calendar')" :active="$active === 'calendar'">Calendar</x-nav-link>
+    @if (auth()->user()->isOwner())
+        <x-nav-link :href="route('owner.settings')" :active="$active === 'settings'">Settings</x-nav-link>
+    @endif
 </nav>
 </body>
 </html>

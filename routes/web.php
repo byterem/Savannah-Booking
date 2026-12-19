@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BookingController;
 use App\Http\Controllers\Owner\BlockedDayController;
 use App\Http\Controllers\Owner\DashboardController;
+use App\Http\Controllers\Owner\SettingsController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [BookingController::class, 'create'])->name('booking.create');
@@ -23,4 +24,10 @@ Route::middleware('auth')->prefix('owner')->name('owner.')->group(function () {
     Route::post('/bookings/{booking}/deposit', [DashboardController::class, 'deposit'])->name('bookings.deposit');
     Route::post('/blocked-days', [BlockedDayController::class, 'store'])->name('blocked-days.store');
     Route::delete('/blocked-days/{blockedDay}', [BlockedDayController::class, 'destroy'])->name('blocked-days.destroy');
+
+    Route::get('/settings', [SettingsController::class, 'index'])->name('settings');
+    Route::put('/settings/hours', [SettingsController::class, 'updateHours'])->name('settings.hours.update');
+    Route::post('/settings/tables', [SettingsController::class, 'storeTable'])->name('settings.tables.store');
+    Route::put('/settings/tables/{table}', [SettingsController::class, 'updateTable'])->name('settings.tables.update');
+    Route::delete('/settings/tables/{table}', [SettingsController::class, 'destroyTable'])->name('settings.tables.destroy');
 });
