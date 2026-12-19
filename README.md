@@ -7,48 +7,88 @@
 - **One-line goal:** A diner can book a table in under a minute, and the owner sees every booking in one place.
 - **Type:** web app (booking website plus owner dashboard)
 - **Scope file:** `docs/scope.md` (the approved IN / OUT list). **Only build what is in the IN list.**
-- **Designs:** [link to the approved mockups]
+- **Designs:** approved mockups in `docs/designs/` (booking form, confirmation, Owner Today, Owner Settings, phone and desktop).
 
 ## 2. Tech stack
 
 | Part | Choice |
 |---|---|
-| Front end | Laravel Blade pages, phone first |
 | Back end | Laravel (PHP 8.2+) |
+| Front end | Laravel Blade pages with Tailwind CSS, phone first |
 | Database | PostgreSQL |
-| Hosting | Small server in Savannah Grill's own account |
-| Outside services | WhatsApp Business Cloud API (alert to the owner, Round 3) |
+| Outside services | WhatsApp Business Cloud API (alert to the owner on a new booking) |
 
 ## 3. Setup
 
+Steps from a fresh clone:
+
 ```bash
-composer create-project laravel/laravel savannah-grill
-# copy this project's files over the new project (config/, database/, app/, resources/, routes/, tests/)
+git clone <repo-url> savannah-grill
 cd savannah-grill
-cp .env.example .env     # then fill in the values. Never commit .env
-php artisan key:generate
-php artisan migrate --seed
+cp .env.example .env     # then fill in the values below. Never commit .env
+composer install
 npm install
+php artisan key:generate
+php artisan migrate:fresh --seed
 npm run build            # or: npm run dev to rebuild while you work
 php artisan serve
 ```
 
+Fill in `.env` before `migrate:fresh --seed`:
+
+- `DB_*` - your local PostgreSQL database (default name `savannah_grill`).
+- `OWNER_EMAIL`, `OWNER_PASSWORD`, `RECEPTION_EMAIL`, `RECEPTION_PASSWORD` - the two staff logins that `StaffUserSeeder` creates.
+
+`migrate:fresh --seed` creates all tables, the 12 tables (40 seats) and the opening hours (Tuesday to Sunday 11:00 to 22:00, Monday closed). `StaffUserSeeder` creates the owner and receptionist accounts from `.env`.
+
+For real WhatsApp alerts, run `php artisan queue:work` in a second terminal (see section 13). In the default `log` mode the message is written to `storage/logs/laravel.log`.
+
 The look (colours, fonts, spacing) lives in the Tailwind theme in `resources/css/app.css`. Change it there to restyle the whole app.
 
-Tests need PostgreSQL (the double-booking lock uses it). Set `DB_*` in `.env.testing`, then run `php artisan test`.
+**Windows note:** PHP and PostgreSQL may not be on your `PATH`. Add their folders to `PATH` (or run `php` by its full path, for example in Laragon). To try the booking form on a real phone on the same Wi-Fi, run `php artisan serve --host=0.0.0.0` and open `http://<your-computer-ip>:8000` on the phone. Allow port 8000 through Windows Firewall. Run `npm run build` first.
 
-## 4. Branching rules
+## 4. Environment variables and staff roles
+
+All values go in `.env` (never commit `.env` or real values). `.env.example` has the empty keys.
+
+| Variable | What it is for |
+|---|---|
+| `APP_NAME` | Name the app shows. |
+| `APP_ENV` | `local` on your computer, `production` on the server. |
+| `APP_KEY` | App encryption key. Create it with `php artisan key:generate`. |
+| `APP_DEBUG` | `true` shows error details. Must be `false` on the server. |
+| `APP_TIMEZONE` | `Africa/Nairobi`, so booking times are Kenyan time. |
+| `DB_CONNECTION` | `pgsql` (PostgreSQL). |
+| `DB_HOST`, `DB_PORT` | Database address and port (default `127.0.0.1`, `5432`). |
+| `DB_DATABASE` | Database name (default `savannah_grill`). |
+| `DB_USERNAME`, `DB_PASSWORD` | Database login. |
+| `OWNER_EMAIL`, `OWNER_PASSWORD` | Login for the owner account. |
+| `RECEPTION_EMAIL`, `RECEPTION_PASSWORD` | Login for the receptionist account. |
+| `WHATSAPP_MODE` | `log` (default: writes the message to the log, sends nothing) or `cloud` (real WhatsApp messages). |
+| `WHATSAPP_TOKEN` | WhatsApp access token from Meta. |
+| `WHATSAPP_PHONE_ID` | Phone number ID of the restaurant's WhatsApp number. |
+| `OWNER_WHATSAPP_NUMBER` | Owner's WhatsApp number with country code, e.g. `254712345678`. |
+
+`QUEUE_CONNECTION` is not in `.env.example`. It defaults to `database`: queued WhatsApp alerts wait in the `jobs` table until `php artisan queue:work` runs.
+
+There is no public sign-up. The logins come from `.env` through `StaffUserSeeder`.
+
+| Role | What they can do |
+|---|---|
+| Owner | Today and Calendar; confirm and cancel bookings; mark a deposit as paid; block and unblock days; edit opening hours and tables in Settings. |
+| Receptionist | Today and Calendar; confirm and cancel bookings. Cannot open Settings, mark a deposit, or block days (the server refuses with 403). |
+
+## 5. Branching rules
 
 One change = one branch = one pull request (PR). `main` is always working. Never commit to `main` directly. Never force-push `main`.
 Branch names: `feature/`, `fix/`, `hotfix/`, `refactor/`, `docs/`, `test/`, `chore/` + short-description.
-Round 1 branch: `feature/diner-booking-form`
 
-## 5. Commit messages
+## 6. Commit messages
 
 `type: short summary in the present tense` (max about 72 characters). One logical change per commit. Never commit secrets or customer data.
 Commit after every finished change (one logical change per commit), not only at the end. Run the tests before each commit.
 
-## 6. Pull requests
+## 7. Pull requests
 
 Title in `type: summary` style. Say what changed and why, link the scope item, add screenshots (phone and desktop), say how you tested it, and tick the checklist:
 
@@ -62,23 +102,40 @@ Title in `type: summary` style. Say what changed and why, link the scope item, a
 
 Squash merge. Delete the branch after merging.
 
-## 7. Code standards
+## 8. Code standards
 
 Follow the existing style. Simple code over clever code. Validate every input on the server. Clear error messages, never stack traces. Private data behind login. No new library without a reason in the PR.
 
-## 8. Testing
+## 9. Testing
 
 Write tests with the feature. Test the happy path and the failures. For booking logic, test two people acting at the same moment.
-Commands: `php artisan test` and `./vendor/bin/pint --test`
 
-## 9. Definition of done
+Run the tests:
+
+```bash
+php artisan test
+```
+
+Current state: 61 tests, 247 assertions, all pass.
+
+Test database setup:
+
+- Tests need PostgreSQL. The double-booking lock uses it, so SQLite will not work.
+- Create a separate empty database, for example `savannah_grill_test`. Never point tests at the real database.
+- Create `.env.testing` in the project root. It is ignored by git and never committed. Set `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE=savannah_grill_test`, `DB_USERNAME`, `DB_PASSWORD`, `APP_KEY` (copy it from `.env`), and `APP_TIMEZONE=Africa/Nairobi`.
+- Tests use `RefreshDatabase`, so the test database is wiped and rebuilt on each run.
+- `phpunit.xml` sets `QUEUE_CONNECTION=sync`, so the WhatsApp alert job runs at once in tests. Tests fake the WhatsApp call with `Http::fake()` and never call Meta.
+
+Code style: `./vendor/bin/pint --test` checks the style. It still reports 4 old issues (in `BookingController`, `StoreBookingRequest`, `BookingService` and `BookingTest`). Run `./vendor/bin/pint` on those files to fix them.
+
+## 10. Definition of done
 
 1. Matches the IN list and approved design.
 2. Tests pass and it was tried on a real phone.
 3. PR reviewed and squash-merged into `main`.
 4. The owner (or a stand-in) has seen it in a demo.
 
-## 10. Rules for AI coding agents
+## 11. Rules for AI coding agents
 
 1. Read this README, `docs/scope.md` and the relevant code first.
 2. Stay in scope. If it is not in the IN list, stop and ask.
@@ -92,11 +149,11 @@ Commands: `php artisan test` and `./vendor/bin/pint --test`
 10. Treat customer names and phone numbers as private. No real ones in logs or tests.
 11. Commit after every finished change using the `type: summary` format. When the whole task is done and tests pass, squash-merge the branch into `main`. Never leave finished work uncommitted.
 
-## 11. Releases
+## 12. Releases
 
 Tag releases `v0.1.0`, `v0.2.0`. Back up the database before each release. Write release notes in plain words.
 
-## 12. WhatsApp owner alert
+## 13. WhatsApp owner alert
 
 When a diner books, a queued job sends the owner a WhatsApp message with the date, time, party size, name, phone and whether the booking needs approval or a deposit. The job runs on the queue; run `php artisan queue:work` on the server so alerts are sent.
 
@@ -114,13 +171,42 @@ How the client gets a WhatsApp Business account:
 3. Copy the **Phone number ID** and create a permanent token under Business Settings > Users > System users (give it the `whatsapp_business_messaging` permission).
 4. Put the values in `.env`, set `WHATSAPP_MODE=cloud`, and run `php artisan queue:work`.
 
-## 13. Folder map
+## 14. Folder map
 
 ```
-docs/        scope and decisions
-config/      restaurant.php (hours, hold time, party rules)
-app/         models, booking service, controller, form request
-database/    migrations and table seeder
-resources/   booking form view
-tests/       booking tests
+docs/            scope.md (approved IN / OUT list)
+docs/designs/    approved mockups (phone and desktop screens, plus a zip of all)
+app/Http/        controllers for the booking form, staff login and owner pages
+                 (Today, Calendar, blocked days, settings), plus StoreBookingRequest
+                 (booking form validation)
+app/Jobs/        SendOwnerWhatsAppAlert (queued WhatsApp alert)
+app/Models/      Booking, DiningTable, BlockedDay, OpeningHour, User
+app/Services/    BookingService (time slots, table picking, double-booking lock, create)
+config/          restaurant.php (hold time, party limits, deposit, free cancel hours);
+                 services.php (WhatsApp keys)
+database/        migrations/ (bookings, tables, user roles, blocked days, opening hours);
+                 seeders/ (DiningTableSeeder: 12 tables / 40 seats;
+                 StaffUserSeeder: owner and receptionist logins from .env)
+resources/       css/app.css (Tailwind theme); views/ (booking form, confirmation, login,
+                 owner Today, Calendar and Settings, components, layouts); js/app.js (empty)
+routes/          web.php (diner and owner routes)
+tests/           Feature/ tests (booking, diner cancel, blocked days, owner auth,
+                 owner dashboard, settings, WhatsApp alert)
 ```
+
+## 15. Release notes: v0.1.0
+
+What the client can do now:
+
+- **Book a table online.** A diner picks a date, party size and time, enters a name and phone, and gets a page with the booking details.
+- **Small groups are confirmed at once.** Parties of 4 or fewer are confirmed automatically. Parties of 5 or more wait for the owner to confirm.
+- **Big groups.** Up to 12 people can book. The app joins tables together for them. Groups of 8 or more need a KES 5,000 deposit, paid by M-Pesa outside the app.
+- **No double bookings.** A table is held for 90 minutes. Two people cannot take the same table at the same time, even if they book at the same second.
+- **Owner dashboard.** Staff log in and see Today and Calendar with bookings, guest counts, tables in use and bookings to confirm. They can confirm or cancel bookings.
+- **Deposits.** Only the owner can mark a deposit as paid. The receptionist cannot.
+- **Cancel link.** A diner can cancel from their booking page up to 3 hours before. Later than that, the page asks them to call.
+- **Blocked days.** The owner can block a date, for example for a private event. The booking form refuses that date. If bookings already exist on that date, the owner sees a warning and nothing is cancelled.
+- **Opening hours and tables.** The owner can change the opening hours for each day and add, rename, resize or remove tables. A table with future bookings cannot be removed.
+- **WhatsApp alert.** On each new booking the owner gets a WhatsApp message with the details. If WhatsApp is slow or down, the booking still works. The alert tries 3 times, then logs the failure without the diner's name or phone.
+
+Not in this release (quoted separately): online deposit payments, SMS reminders, reports, more than one branch, menu ordering.
