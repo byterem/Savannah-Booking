@@ -1,57 +1,52 @@
-<!doctype html>
-<html lang="en">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Book a table | Savannah Grill</title>
-    <style>
-        body { font-family: system-ui, sans-serif; margin: 0; background: #faf6f0; color: #2b2118; }
-        main { max-width: 440px; margin: 0 auto; padding: 20px; }
-        label { display: block; margin-top: 14px; font-weight: 600; }
-        input, select, button { width: 100%; font-size: 16px; padding: 12px; margin-top: 6px; box-sizing: border-box; border: 1px solid #b9a98f; border-radius: 8px; }
-        button { background: #b4471f; color: #fff; border: 0; font-weight: 700; margin-top: 22px; }
-        .error { color: #b00020; font-size: 14px; margin-top: 4px; }
-        .note { font-size: 14px; color: #6b5b48; }
-    </style>
-</head>
-<body>
-<main>
-    <h1>Book a table</h1>
-    <p class="note">Open Tuesday to Sunday, 11:00 to 22:00. Your table is held for 90 minutes.</p>
+<x-layouts.guest title="Book a table">
+    <header class="border-b border-line bg-cream">
+        <div class="mx-auto flex max-w-5xl items-center justify-between px-page py-4 desk:px-10">
+            <span class="font-serif text-2xl font-bold text-brand">Savannah Grill</span>
+            <span class="hidden text-sm text-muted sm:block">Open Tuesday to Sunday, 11:00 to 22:00</span>
+        </div>
+    </header>
 
-    <form method="POST" action="{{ route('booking.store') }}">
-        @csrf
-        <label for="date">Date</label>
-        <input id="date" type="date" name="date" value="{{ old('date') }}" min="{{ now()->toDateString() }}" required>
-        @error('date')<div class="error">{{ $message }}</div>@enderror
+    <main class="mx-auto w-full max-w-md px-page py-6 desk:py-10">
+        <h1 class="font-serif text-3xl font-bold leading-tight text-ink desk:text-4xl">Book a table</h1>
+        <p class="mt-2 text-[15px] text-muted">Open Tuesday to Sunday, 11:00 to 22:00. Your table is held for 90 minutes.</p>
 
-        <label for="party_size">How many people?</label>
-        <select id="party_size" name="party_size" required>
-            @for ($i = 1; $i <= $cfg['max_party']; $i++)
-                <option value="{{ $i }}" @selected(old('party_size', 2) == $i)>{{ $i }}</option>
-            @endfor
-        </select>
-        @error('party_size')<div class="error">{{ $message }}</div>@enderror
-        <div class="note">Groups of {{ $cfg['deposit_from'] }} or more pay a KES {{ number_format($cfg['deposit_amount']) }} deposit.</div>
+        <form method="POST" action="{{ route('booking.store') }}" class="mt-6 space-y-5 rounded-card border border-line bg-card p-5">
+            @csrf
 
-        <label for="time">Time</label>
-        <select id="time" name="time" required>
-            @foreach ($slots as $slot)
-                <option value="{{ $slot }}" @selected(old('time') === $slot)>{{ $slot }}</option>
-            @endforeach
-        </select>
-        @error('time')<div class="error">{{ $message }}</div>@enderror
+            <x-field label="Date" for="date" :error="$errors->first('date')">
+                <x-input id="date" type="date" name="date" value="{{ old('date') }}" min="{{ now()->toDateString() }}" required />
+            </x-field>
 
-        <label for="name">Your name</label>
-        <input id="name" name="name" value="{{ old('name') }}" maxlength="80" required autocomplete="name">
-        @error('name')<div class="error">{{ $message }}</div>@enderror
+            <x-field
+                label="How many people?"
+                for="party_size"
+                :error="$errors->first('party_size')"
+                :hint="'Groups of '.$cfg['deposit_from'].' or more pay a KES '.number_format($cfg['deposit_amount']).' deposit.'"
+            >
+                <select id="party_size" name="party_size" required class="block min-h-12 w-full rounded-field border border-field bg-card px-3 py-3 text-base text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20">
+                    @for ($i = 1; $i <= $cfg['max_party']; $i++)
+                        <option value="{{ $i }}" @selected(old('party_size', 2) == $i)>{{ $i }}</option>
+                    @endfor
+                </select>
+            </x-field>
 
-        <label for="phone">Phone number</label>
-        <input id="phone" type="tel" name="phone" value="{{ old('phone') }}" placeholder="0712 345 678" required autocomplete="tel">
-        @error('phone')<div class="error">{{ $message }}</div>@enderror
+            <x-field label="Time" for="time" :error="$errors->first('time')">
+                <select id="time" name="time" required class="block min-h-12 w-full rounded-field border border-field bg-card px-3 py-3 text-base text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20">
+                    @foreach ($slots as $slot)
+                        <option value="{{ $slot }}" @selected(old('time') === $slot)>{{ $slot }}</option>
+                    @endforeach
+                </select>
+            </x-field>
 
-        <button type="submit">Book my table</button>
-    </form>
-</main>
-</body>
-</html>
+            <x-field label="Your name" for="name" :error="$errors->first('name')">
+                <x-input id="name" name="name" value="{{ old('name') }}" maxlength="80" required autocomplete="name" />
+            </x-field>
+
+            <x-field label="Phone number" for="phone" :error="$errors->first('phone')">
+                <x-input id="phone" type="tel" name="phone" value="{{ old('phone') }}" placeholder="0712 345 678" required autocomplete="tel" />
+            </x-field>
+
+            <x-button class="w-full">Book my table</x-button>
+        </form>
+    </main>
+</x-layouts.guest>
