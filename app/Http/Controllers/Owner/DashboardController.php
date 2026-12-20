@@ -9,85 +9,213 @@ use App\Models\Booking;
 use App\Services\BookingService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Throwable;
 
 class DashboardController extends Controller
 {
     public function today()
     {
-        return $this->dayView(today(), 'today');
+        try {
+            return $this->dayView(today(), 'today');
+        } catch (Throwable $e) {
+            if ($e instanceof ValidationException || $e instanceof HttpException) {
+                throw $e;
+            }
+
+            Log::error('Owner dashboard today view failed', [
+                'user_id' => auth()->id(),
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
+            ]);
+
+            return back()->with('error', 'Could not load today\'s bookings. Please try again.');
+        }
     }
 
     public function calendar(Request $request)
     {
-        $data = $request->validate([
-            'date' => ['nullable', 'date_format:Y-m-d'],
-        ]);
+        try {
+            $data = $request->validate([
+                'date' => ['nullable', 'date_format:Y-m-d'],
+            ]);
 
-        $day = isset($data['date'])
-            ? Carbon::createFromFormat('Y-m-d', $data['date'])->startOfDay()
-            : today();
+            $day = isset($data['date'])
+                ? Carbon::createFromFormat('Y-m-d', $data['date'])->startOfDay()
+                : today();
 
-        return $this->dayView($day, 'calendar');
+            return $this->dayView($day, 'calendar');
+        } catch (Throwable $e) {
+            if ($e instanceof ValidationException || $e instanceof HttpException) {
+                throw $e;
+            }
+
+            Log::error('Owner calendar view failed', [
+                'user_id' => auth()->id(),
+                'date' => $request->input('date'),
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->with('error', 'Could not load the calendar. Please try again.');
+        }
     }
 
     public function createBooking(BookingService $bookings)
     {
-        return view('owner.bookings.create', [
-            'day' => $bookings->nextOpenDate(today()),
-            'active' => 'today',
-            'cfg' => config('restaurant'),
-        ]);
+        try {
+            return view('owner.bookings.create', [
+                'day' => $bookings->nextOpenDate(today()),
+                'active' => 'today',
+                'cfg' => config('restaurant'),
+            ]);
+        } catch (Throwable $e) {
+            if ($e instanceof ValidationException || $e instanceof HttpException) {
+                throw $e;
+            }
+
+            Log::error('Owner create booking page failed', [
+                'user_id' => auth()->id(),
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->with('error', 'Could not load the booking form. Please try again.');
+        }
     }
 
     public function storeBooking(StoreBookingRequest $request, BookingService $bookings)
     {
-        $bookings->create($request->validated(), 'staff');
+        try {
+            $bookings->create($request->validated(), 'staff');
 
-        return redirect()->route('owner.today')
-            ->with('success', 'Booking added. It is confirmed.');
+            return redirect()->route('owner.today')
+                ->with('success', 'Booking added. It is confirmed.');
+        } catch (Throwable $e) {
+            if ($e instanceof ValidationException || $e instanceof HttpException) {
+                throw $e;
+            }
+
+            Log::error('Owner store booking failed', [
+                'user_id' => auth()->id(),
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->withInput()->with('error', 'Could not create the booking. ' . $e->getMessage());
+        }
     }
 
     public function confirm(Request $request, Booking $booking)
     {
-        if ($booking->status !== 'pending') {
-            return $this->redirectAfter($request, 'Only pending bookings can be confirmed.', 'error');
+        try {
+            if ($booking->status !== 'pending') {
+                return $this->redirectAfter($request, 'Only pending bookings can be confirmed.', 'error');
+            }
+
+            $booking->update(['status' => 'confirmed']);
+
+            return $this->redirectAfter($request, 'Booking confirmed.');
+        } catch (Throwable $e) {
+            if ($e instanceof ValidationException || $e instanceof HttpException) {
+                throw $e;
+            }
+
+            Log::error('Owner confirm booking failed', [
+                'user_id' => auth()->id(),
+                'booking_id' => $booking->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->with('error', 'Could not confirm the booking. Please try again.');
         }
-
-        $booking->update(['status' => 'confirmed']);
-
-        return $this->redirectAfter($request, 'Booking confirmed.');
     }
 
     public function cancel(Request $request, Booking $booking)
     {
-        if ($booking->status === 'cancelled') {
-            return $this->redirectAfter($request, 'This booking is already cancelled.', 'error');
+        try {
+            if ($booking->status === 'cancelled') {
+                return $this->redirectAfter($request, 'This booking is already cancelled.', 'error');
+            }
+
+            $booking->update(['status' => 'cancelled']);
+
+            return $this->redirectAfter($request, 'Booking cancelled. The tables are free again.');
+        } catch (Throwable $e) {
+            if ($e instanceof ValidationException || $e instanceof HttpException) {
+                throw $e;
+            }
+
+            Log::error('Owner cancel booking failed', [
+                'user_id' => auth()->id(),
+                'booking_id' => $booking->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->with('error', 'Could not cancel the booking. Please try again.');
         }
-
-        $booking->update(['status' => 'cancelled']);
-
-        return $this->redirectAfter($request, 'Booking cancelled. The tables are free again.');
     }
 
     public function seat(Request $request, Booking $booking)
     {
-        return $this->changeStatus($request, $booking, 'confirmed', 'seated', 'Booking marked as seated.');
+        try {
+            return $this->changeStatus($request, $booking, 'confirmed', 'seated', 'Booking marked as seated.');
+        } catch (Throwable $e) {
+            if ($e instanceof ValidationException || $e instanceof HttpException) {
+                throw $e;
+            }
+
+            Log::error('Owner seat booking failed', [
+                'user_id' => auth()->id(),
+                'booking_id' => $booking->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->with('error', 'Could not mark the booking as seated. Please try again.');
+        }
     }
 
     public function complete(Request $request, Booking $booking)
     {
-        return $this->changeStatus($request, $booking, 'seated', 'completed', 'Booking completed. The table is free again.');
+        try {
+            return $this->changeStatus($request, $booking, 'seated', 'completed', 'Booking completed. The table is free again.');
+        } catch (Throwable $e) {
+            if ($e instanceof ValidationException || $e instanceof HttpException) {
+                throw $e;
+            }
+
+            Log::error('Owner complete booking failed', [
+                'user_id' => auth()->id(),
+                'booking_id' => $booking->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->with('error', 'Could not complete the booking. Please try again.');
+        }
     }
 
     public function noShow(Request $request, Booking $booking)
     {
-        if (! in_array($booking->status, ['pending', 'confirmed'], true)) {
-            return $this->redirectAfter($request, 'Only pending or confirmed bookings can be marked as no-show.', 'error');
+        try {
+            if (! in_array($booking->status, ['pending', 'confirmed'], true)) {
+                return $this->redirectAfter($request, 'Only pending or confirmed bookings can be marked as no-show.', 'error');
+            }
+
+            $booking->update(['status' => 'no_show']);
+
+            return $this->redirectAfter($request, 'Booking marked as no-show. The table is free again.');
+        } catch (Throwable $e) {
+            if ($e instanceof ValidationException || $e instanceof HttpException) {
+                throw $e;
+            }
+
+            Log::error('Owner no-show booking failed', [
+                'user_id' => auth()->id(),
+                'booking_id' => $booking->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->with('error', 'Could not mark the booking as no-show. Please try again.');
         }
-
-        $booking->update(['status' => 'no_show']);
-
-        return $this->redirectAfter($request, 'Booking marked as no-show. The table is free again.');
     }
 
     public function deposit(Request $request, Booking $booking)
@@ -96,17 +224,31 @@ class DashboardController extends Controller
             abort(403);
         }
 
-        if (! $booking->deposit_required) {
-            return $this->redirectAfter($request, 'This booking does not need a deposit.', 'error');
+        try {
+            if (! $booking->deposit_required) {
+                return $this->redirectAfter($request, 'This booking does not need a deposit.', 'error');
+            }
+
+            if ($booking->deposit_paid) {
+                return $this->redirectAfter($request, 'This deposit is already marked as paid.', 'error');
+            }
+
+            $booking->update(['deposit_paid' => true]);
+
+            return $this->redirectAfter($request, 'Deposit marked as paid.');
+        } catch (Throwable $e) {
+            if ($e instanceof ValidationException || $e instanceof HttpException) {
+                throw $e;
+            }
+
+            Log::error('Owner mark deposit paid failed', [
+                'user_id' => auth()->id(),
+                'booking_id' => $booking->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->with('error', 'Could not mark the deposit as paid. Please try again.');
         }
-
-        if ($booking->deposit_paid) {
-            return $this->redirectAfter($request, 'This deposit is already marked as paid.', 'error');
-        }
-
-        $booking->update(['deposit_paid' => true]);
-
-        return $this->redirectAfter($request, 'Deposit marked as paid.');
     }
 
     private function changeStatus(Request $request, Booking $booking, string $from, string $to, string $message)

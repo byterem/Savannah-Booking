@@ -74,7 +74,7 @@ class Restaurant extends Model
     public function coverUrl(): ?string
     {
         if (! $this->cover_image) {
-            return null;
+            return $this->placeholderCoverUrl();
         }
 
         if (Str::startsWith($this->cover_image, ['http://', 'https://'])) {
@@ -82,6 +82,22 @@ class Restaurant extends Model
         }
 
         return Storage::disk('public')->url($this->cover_image);
+    }
+
+    public function placeholderCoverUrl(): string
+    {
+        $cuisine = strtolower((string) $this->cuisine);
+
+        return match (true) {
+            str_contains($cuisine, 'grill'), str_contains($cuisine, 'steak') => 'https://images.unsplash.com/photo-1544025162-d76694265947?auto=format&fit=crop&w=1200&q=80',
+            str_contains($cuisine, 'swahili'), str_contains($cuisine, 'curry'), str_contains($cuisine, 'indian') => 'https://images.unsplash.com/photo-1565557623262-b51c2513a641?auto=format&fit=crop&w=1200&q=80',
+            str_contains($cuisine, 'veg'), str_contains($cuisine, 'salad') => 'https://images.unsplash.com/photo-1512621776951-a57141f2eefd?auto=format&fit=crop&w=1200&q=80',
+            str_contains($cuisine, 'japan'), str_contains($cuisine, 'sushi'), str_contains($cuisine, 'ramen') => 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=1200&q=80',
+            str_contains($cuisine, 'italian'), str_contains($cuisine, 'pizza'), str_contains($cuisine, 'pasta') => 'https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=1200&q=80',
+            str_contains($cuisine, 'cafe'), str_contains($cuisine, 'coffee'), str_contains($cuisine, 'bistro') => 'https://images.unsplash.com/photo-1495474472287-4d71bcdd2085?auto=format&fit=crop&w=1200&q=80',
+            str_contains($cuisine, 'seafood'), str_contains($cuisine, 'fish') => 'https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=1200&q=80',
+            default => 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1200&q=80',
+        };
     }
 
     public function isOpenToday(): bool

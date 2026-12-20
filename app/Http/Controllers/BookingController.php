@@ -9,6 +9,7 @@ use App\Models\Restaurant;
 use App\Services\BookingService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 
 class BookingController extends Controller
@@ -32,22 +33,35 @@ class BookingController extends Controller
 
     public function store(StoreBookingRequest $request, string $slug)
     {
-        $restaurant = $this->findPublishedRestaurant($slug);
-        $booking = $this->bookings->create($request->validated(), 'online', $restaurant);
-
         try {
-            SendOwnerWhatsAppAlert::dispatch($booking->id);
-        } catch (Throwable $e) {
-            Log::warning('WhatsApp owner alert could not be sent', [
-                'booking_id' => $booking->id,
-                'error' => $e::class,
-            ]);
-        }
+            $restaurant = $this->findPublishedRestaurant($slug);
+            $booking = $this->bookings->create($request->validated(), 'online', $restaurant);
 
-        return redirect()->route('restaurants.booking.show', [
-            'slug' => $restaurant->slug,
-            'token' => $booking->plainCancelToken,
-        ]);
+            try {
+                SendOwnerWhatsAppAlert::dispatch($booking->id);
+            } catch (Throwable $e) {
+                Log::warning('WhatsApp owner alert could not be sent', [
+                    'booking_id' => $booking->id,
+                    'error' => $e::class,
+                ]);
+            }
+
+            return redirect()->route('restaurants.booking.show', [
+                'slug' => $restaurant->slug,
+                'token' => $booking->plainCancelToken,
+            ]);
+        } catch (Throwable $e) {
+            if ($e instanceof ValidationException || $e instanceof \Symfony\Component\HttpKernel\Exception\HttpException) {
+                throw $e;
+            }
+
+            Log::error('Public create booking failed', [
+                'slug' => $slug,
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->withInput()->with('error', 'Could not create the booking. Please try again.');
+        }
     }
 
     public function show(string $slug, string $token)
