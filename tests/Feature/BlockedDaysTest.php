@@ -122,7 +122,7 @@ class BlockedDaysTest extends TestCase
     {
         BlockedDay::create(['date' => '2027-01-12', 'reason' => 'Private event']);
 
-        $this->post('/book', [
+        $this->post('/r/savannah-grill/book', [
             'date' => '2027-01-12',
             'time' => '13:00',
             'party_size' => 2,

@@ -125,7 +125,7 @@ class ReminderTest extends TestCase
                     ['type' => 'text', 'text' => 'Wed 6 Jan 2027'],
                     ['type' => 'text', 'text' => '3:00 PM'],
                     ['type' => 'text', 'text' => '2'],
-                    ['type' => 'text', 'text' => route('booking.show', $rawToken ?? '')],
+                    ['type' => 'text', 'text' => route('restaurants.booking.show', ['slug' => 'savannah-grill', 'token' => $rawToken ?? ''])],
                 ];
         });
 
@@ -228,19 +228,19 @@ class ReminderTest extends TestCase
         $this->assertStringNotContainsString($reminderToken, (string) DB::table('bookings')->where('id', $booking->id)->value('reminder_token'));
 
         // Both links open the booking page.
-        $this->get('/booking/'.$originalToken)->assertOk()->assertSee('Test Diner');
-        $this->get('/booking/'.$reminderToken)->assertOk()->assertSee('Test Diner');
+        $this->get('/r/savannah-grill/booking/'.$originalToken)->assertOk()->assertSee('Test Diner');
+        $this->get('/r/savannah-grill/booking/'.$reminderToken)->assertOk()->assertSee('Test Diner');
 
         // The reminder link can cancel the booking.
-        $this->post('/booking/'.$reminderToken.'/cancel')
-            ->assertRedirect('/booking/'.$reminderToken)
+        $this->post('/r/savannah-grill/booking/'.$reminderToken.'/cancel')
+            ->assertRedirect('/r/savannah-grill/booking/'.$reminderToken)
             ->assertSessionHas('status');
         $this->assertSame('cancelled', $booking->fresh()->status);
 
         // The original link still works for another booking.
         $other = $this->makeBooking();
-        $this->post('/booking/'.$other->plainCancelToken.'/cancel')
-            ->assertRedirect('/booking/'.$other->plainCancelToken)
+        $this->post('/r/savannah-grill/booking/'.$other->plainCancelToken.'/cancel')
+            ->assertRedirect('/r/savannah-grill/booking/'.$other->plainCancelToken)
             ->assertSessionHas('status');
         $this->assertSame('cancelled', $other->fresh()->status);
     }
@@ -261,7 +261,7 @@ class ReminderTest extends TestCase
             ->withArgs(function (string $message, array $context = []) {
                 return $message === 'WhatsApp booking reminder (log mode)'
                     && str_contains($context['message'] ?? '', 'Test Diner')
-                    && str_contains($context['message'] ?? '', '/booking/')
+                    && str_contains($context['message'] ?? '', '/r/savannah-grill/booking/')
                     && str_contains($context['message'] ?? '', 'See you soon.');
             });
     }
@@ -317,13 +317,13 @@ class ReminderTest extends TestCase
 
     public function test_consent_is_saved_from_the_diner_form_with_unticked_default(): void
     {
-        $this->get('/')
+        $this->get('/r/savannah-grill/book')
             ->assertOk()
             ->assertSee('Send me a WhatsApp reminder')
             ->assertSee('name="reminder_consent"', false)
             ->assertDontSee('name="reminder_consent" value="1" class="mt-0.5 h-5 w-5 shrink-0 accent-brand" checked', false);
 
-        $this->post('/book', [
+        $this->post('/r/savannah-grill/book', [
             'date' => '2027-01-05',
             'time' => '13:00',
             'party_size' => 2,
@@ -333,7 +333,7 @@ class ReminderTest extends TestCase
 
         $this->assertFalse(Booking::orderBy('id')->firstOrFail()->reminder_consent);
 
-        $this->post('/book', [
+        $this->post('/r/savannah-grill/book', [
             'date' => '2027-01-05',
             'time' => '13:30',
             'party_size' => 2,

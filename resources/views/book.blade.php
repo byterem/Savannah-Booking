@@ -1,14 +1,18 @@
-<x-layouts.guest title="Book a table">
+<x-layouts.guest
+    :title="'Book a table at '.$restaurant->name"
+    :description="'Reserve a table at '.$restaurant->name.' in '.$restaurant->area.'. '.$hoursSummary.'.'"
+    :og-image="$restaurant->coverUrl()"
+>
     <header class="border-b border-line bg-cream">
         <div class="mx-auto flex max-w-5xl items-center justify-between px-page py-4 desk:px-10">
-            <span class="font-serif text-2xl font-bold text-brand">Savannah Grill</span>
+            <a href="{{ route('restaurants.show', $restaurant->slug) }}" class="font-serif text-2xl font-bold text-brand">{{ $restaurant->name }}</a>
             <span class="hidden text-sm text-muted sm:block">{{ $hoursSummary }}</span>
         </div>
     </header>
 
     <main class="mx-auto w-full max-w-5xl px-page py-6 desk:px-10 desk:py-10">
         <h1 class="font-serif text-3xl font-bold leading-tight text-ink desk:text-4xl">Book a table</h1>
-        <p class="mt-2 text-[15px] text-muted">{{ $hoursSummary }}. Your table is held for 90 minutes.</p>
+        <p class="mt-2 text-[15px] text-muted">{{ $restaurant->name }} · {{ $hoursSummary }}. Your table is held for 90 minutes.</p>
 
         <div
             x-data="{
@@ -32,12 +36,13 @@
             @change="sync($event)"
             class="mt-6 grid grid-cols-1 gap-6 desk:grid-cols-[minmax(0,1fr)_320px] desk:items-start"
         >
-            <form method="POST" action="{{ route('booking.store') }}" class="space-y-6 rounded-card border border-line bg-card p-5">
+            <form method="POST" action="{{ route('restaurants.booking.store', $restaurant->slug) }}" class="space-y-6 rounded-card border border-line bg-card p-5">
                 @csrf
 
                 <fieldset class="space-y-4">
                     <legend class="font-serif text-xl font-bold text-ink">When</legend>
                     <livewire:booking-form
+                        :restaurant-id="$restaurant->id"
                         :date="old('date', $day->toDateString())"
                         :party-size="(int) old('party_size', 2)"
                         :time="old('time', '')"

@@ -7,21 +7,30 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-cream font-sans text-ink antialiased">
-@php($role = auth()->user()->isOwner() ? 'Owner' : 'Receptionist')
+@php
+    $user = auth()->user();
+    $role = $user->isPlatformAdmin() ? 'Platform Admin' : ($user->isOwner() ? 'Owner' : 'Receptionist');
+    $brandName = $user->isPlatformAdmin() ? 'Savannah Admin' : ($user->restaurant?->name ?? 'Savannah');
+@endphp
 
 <div class="flex min-h-screen">
     <aside class="sticky top-0 hidden h-screen w-[230px] shrink-0 flex-col bg-brand p-6 text-white desk:flex">
         <div class="font-serif text-2xl font-bold leading-tight">
-            Savannah Grill
+            {{ $brandName }}
             <span class="mt-1 block font-sans text-sm font-normal text-brand-light">{{ $role }}</span>
         </div>
         <nav class="mt-8 flex flex-col gap-1.5">
-            <x-nav-link variant="side" :href="route('owner.today')" :active="$active === 'today'">Today</x-nav-link>
-            <x-nav-link variant="side" :href="route('owner.calendar')" :active="$active === 'calendar'">Calendar</x-nav-link>
-            @if (auth()->user()->isOwner())
-                <x-nav-link variant="side" :href="route('owner.reports')" :active="$active === 'reports'">Reports</x-nav-link>
-                <x-nav-link variant="side" :href="route('owner.settings')" :active="$active === 'settings'">Settings</x-nav-link>
+            @if ($user->isPlatformAdmin())
+                <x-nav-link variant="side" :href="route('admin.restaurants.index')" :active="$active === 'admin-restaurants'">Restaurants</x-nav-link>
+            @else
+                <x-nav-link variant="side" :href="route('owner.today')" :active="$active === 'today'">Today</x-nav-link>
+                <x-nav-link variant="side" :href="route('owner.calendar')" :active="$active === 'calendar'">Calendar</x-nav-link>
+                @if ($user->isOwner())
+                    <x-nav-link variant="side" :href="route('owner.reports')" :active="$active === 'reports'">Reports</x-nav-link>
+                    <x-nav-link variant="side" :href="route('owner.settings')" :active="$active === 'settings'">Settings</x-nav-link>
+                @endif
             @endif
+            <x-nav-link variant="side" :href="route('password.edit')" :active="$active === 'password'">Password</x-nav-link>
         </nav>
         <form method="POST" action="{{ route('logout') }}" class="mt-auto">
             @csrf
@@ -31,7 +40,7 @@
 
     <div class="mx-auto w-full min-w-0 max-w-[720px] px-page pb-28 desk:mx-auto desk:max-w-[1440px] desk:px-8 desk:pt-8 desk:pb-10">
         <header class="flex items-center justify-between py-5 pb-2 desk:hidden">
-            <span class="font-serif text-2xl font-bold text-brand">Savannah Grill</span>
+            <span class="font-serif text-2xl font-bold text-brand">{{ $brandName }}</span>
             <span class="flex items-center gap-3 text-[15px] text-muted">
                 {{ $role }}
                 <form method="POST" action="{{ route('logout') }}">

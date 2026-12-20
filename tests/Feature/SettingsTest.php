@@ -120,7 +120,7 @@ class SettingsTest extends TestCase
         $this->assertSame('confirmed', $booking->status);
 
         // 19:00 is no longer offered.
-        $this->post('/book', [
+        $this->post('/r/savannah-grill/book', [
             'date' => '2027-01-12',
             'time' => '19:00',
             'party_size' => 2,
@@ -129,7 +129,7 @@ class SettingsTest extends TestCase
         ])->assertSessionHasErrors('time');
 
         // The booking form shows the new times for that date.
-        $this->get('/?date=2027-01-12')
+        $this->get('/r/savannah-grill/book?date=2027-01-12')
             ->assertOk()
             ->assertSee('13:00')
             ->assertDontSee('19:00');
@@ -144,7 +144,7 @@ class SettingsTest extends TestCase
             ]))
             ->assertSessionHas('success');
 
-        $this->post('/book', [
+        $this->post('/r/savannah-grill/book', [
             'date' => '2027-01-12',
             'time' => '13:00',
             'party_size' => 2,
@@ -154,7 +154,7 @@ class SettingsTest extends TestCase
 
         $this->assertSame(0, Booking::count());
 
-        $this->get('/?date=2027-01-12')
+        $this->get('/r/savannah-grill/book?date=2027-01-12')
             ->assertOk()
             ->assertSee('We are closed on this day.');
 

@@ -92,7 +92,7 @@ class StaffBookingTest extends TestCase
 
     public function test_online_booking_is_marked_online_and_still_waits_for_approval(): void
     {
-        $this->post('/book', [
+        $this->post('/r/savannah-grill/book', [
             'date' => '2027-01-05',
             'time' => '13:00',
             'party_size' => 6,

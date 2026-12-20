@@ -26,7 +26,7 @@ class SendBookingReminder implements ShouldQueue
         $config = config('services.whatsapp');
         $mode = $config['mode'] ?? 'log';
 
-        $booking = Booking::find($this->bookingId);
+        $booking = Booking::withoutGlobalScopes()->with('restaurant')->find($this->bookingId);
         if ($booking === null) {
             return;
         }
@@ -82,11 +82,13 @@ class SendBookingReminder implements ShouldQueue
 
     private function message(Booking $booking): string
     {
+        $restaurantName = $booking->restaurant?->name ?? 'Savannah Grill';
+
         return implode("\n", [
-            'Hello '.$booking->name.', this is a reminder of your booking at Savannah Grill on '
+            'Hello '.$booking->name.', this is a reminder of your booking at '.$restaurantName.' on '
                 .$booking->starts_at->format('D j M Y').' at '.$booking->starts_at->format('g:i A')
                 .' for '.$booking->party_size.' people.',
-            'View or cancel your booking: '.$this->link(),
+            'View or cancel your booking: '.$this->link($booking),
             'See you soon.',
         ]);
     }
@@ -99,12 +101,19 @@ class SendBookingReminder implements ShouldQueue
             $booking->starts_at->format('D j M Y'),
             $booking->starts_at->format('g:i A'),
             (string) $booking->party_size,
-            $this->link(),
+            $this->link($booking),
         ];
     }
 
-    private function link(): string
+    private function link(?Booking $booking = null): string
     {
+        if ($booking && $booking->restaurant?->slug) {
+            return route('restaurants.booking.show', [
+                'slug' => $booking->restaurant->slug,
+                'token' => $this->rawToken,
+            ]);
+        }
+
         return route('booking.show', $this->rawToken);
     }
 }

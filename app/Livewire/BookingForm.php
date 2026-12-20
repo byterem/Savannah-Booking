@@ -9,14 +9,17 @@ use Livewire\Component;
 
 class BookingForm extends Component
 {
+    public ?int $restaurantId = null;
+
     public string $date;
 
     public int $partySize = 2;
 
     public string $time = '';
 
-    public function mount(?string $date = null, int|string|null $partySize = null, ?string $time = null): void
+    public function mount(?string $date = null, int|string|null $partySize = null, ?string $time = null, ?int $restaurantId = null): void
     {
+        $this->restaurantId = $restaurantId;
         $this->date = $this->validDate($date) ?? today()->toDateString();
         $this->partySize = max(1, min((int) config('restaurant.max_party'), (int) ($partySize ?: 2)));
         $this->time = (string) ($time ?? '');
@@ -39,8 +42,8 @@ class BookingForm extends Component
     {
         $bookings = app(BookingService::class);
         $day = $this->validDate($this->date) ? Carbon::createFromFormat('Y-m-d', $this->date)->startOfDay() : null;
-        $closed = $day === null || $bookings->hoursFor($day) === null;
-        $slots = $closed ? [] : $bookings->slotsFor($day);
+        $closed = $day === null || $bookings->hoursFor($day, $this->restaurantId) === null;
+        $slots = $closed ? [] : $bookings->slotsFor($day, $this->restaurantId);
 
         return view('livewire.booking-form', [
             'day' => $day,
@@ -61,7 +64,7 @@ class BookingForm extends Component
             return '';
         }
 
-        $slots = $bookings->slotsFor($day);
+        $slots = $bookings->slotsFor($day, $this->restaurantId);
 
         if ($slots === []) {
             return '';

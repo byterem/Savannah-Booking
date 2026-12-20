@@ -1,6 +1,9 @@
-<x-layouts.guest title="Your booking">
+<x-layouts.guest
+    :title="'Your booking at '.$restaurant->name"
+    :description="'Booking details for '.$restaurant->name.'.'"
+>
     <main class="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-page py-8 desk:py-12">
-        <span class="text-center font-serif text-2xl font-bold text-brand">Savannah Grill</span>
+        <a href="{{ route('restaurants.show', $restaurant->slug) }}" class="text-center font-serif text-2xl font-bold text-brand">{{ $restaurant->name }}</a>
 
         <div class="mt-6 rounded-card border border-line bg-card p-6 desk:p-8">
             @if (session('status'))
@@ -37,7 +40,7 @@
             @if ($booking->status === 'cancelled')
                 <p class="mt-5 rounded-xl bg-neutral-bg px-3.5 py-3 text-[15px] text-muted">This booking is cancelled.</p>
             @elseif ($canCancel)
-                <form method="POST" action="{{ route('booking.cancel', $token) }}" class="mt-5">
+                <form method="POST" action="{{ route('restaurants.booking.cancel', ['slug' => $restaurant->slug, 'token' => $token]) }}" class="mt-5">
                     @csrf
                     <x-button variant="secondary" class="w-full">Cancel booking</x-button>
                 </form>

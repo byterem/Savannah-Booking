@@ -2,17 +2,20 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToRestaurant;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Booking extends Model
 {
+    use BelongsToRestaurant;
+
     /** Statuses that still hold a table. The others free it. */
     public const ACTIVE_STATUSES = ['pending', 'confirmed', 'seated'];
 
     protected $fillable = [
-        'starts_at', 'ends_at', 'party_size', 'name', 'phone',
+        'restaurant_id', 'starts_at', 'ends_at', 'party_size', 'name', 'phone',
         'status', 'deposit_required', 'deposit_paid', 'cancel_token',
         'source', 'special_requests', 'reminder_consent', 'reminded_at', 'reminder_token',
     ];

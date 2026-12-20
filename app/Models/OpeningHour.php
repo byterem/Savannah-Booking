@@ -2,10 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToRestaurant;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 
 class OpeningHour extends Model
 {
+    use BelongsToRestaurant;
+
     public const DAYS = [
         0 => 'Sunday',
         1 => 'Monday',
@@ -16,7 +20,7 @@ class OpeningHour extends Model
         6 => 'Saturday',
     ];
 
-    protected $fillable = ['day_of_week', 'opens', 'closes', 'is_closed'];
+    protected $fillable = ['restaurant_id', 'day_of_week', 'opens', 'closes', 'is_closed'];
 
     protected $casts = [
         'is_closed' => 'boolean',
@@ -35,7 +39,12 @@ class OpeningHour extends Model
     /** One line for the booking page, e.g. "Open Tuesday to Sunday, 11:00 to 22:00". */
     public static function summary(): string
     {
-        $hours = static::all()->keyBy('day_of_week');
+        return static::formatSummary(static::all());
+    }
+
+    public static function formatSummary(Collection $rows): string
+    {
+        $hours = $rows->keyBy('day_of_week');
         $order = [1, 2, 3, 4, 5, 6, 0]; // Monday first
         $groups = [];
 

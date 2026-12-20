@@ -134,7 +134,7 @@ class SecurityTest extends TestCase
     public function test_cancel_action_is_rate_limited(): void
     {
         $booking = $this->makeBooking();
-        $url = '/booking/'.$booking->plainCancelToken.'/cancel';
+        $url = '/r/savannah-grill/booking/'.$booking->plainCancelToken.'/cancel';
 
         for ($i = 0; $i < 10; $i++) {
             $this->post($url)->assertRedirect();

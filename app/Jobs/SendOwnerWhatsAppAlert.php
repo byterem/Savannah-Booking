@@ -27,7 +27,7 @@ class SendOwnerWhatsAppAlert implements ShouldQueue
         $mode = $config['mode'] ?? 'log';
 
         if ($mode === 'log') {
-            $booking = Booking::find($this->bookingId);
+            $booking = Booking::withoutGlobalScopes()->with('restaurant')->find($this->bookingId);
             if ($booking !== null) {
                 Log::info('WhatsApp owner alert (log mode)', [
                     'booking_id' => $booking->id,
@@ -42,14 +42,16 @@ class SendOwnerWhatsAppAlert implements ShouldQueue
             return;
         }
 
-        if (empty($config['token']) || empty($config['phone_id']) || empty($config['owner_number'])) {
-            Log::info('WhatsApp owner alert skipped: not configured', ['booking_id' => $this->bookingId]);
-
+        $booking = Booking::withoutGlobalScopes()->with('restaurant')->find($this->bookingId);
+        if ($booking === null) {
             return;
         }
 
-        $booking = Booking::find($this->bookingId);
-        if ($booking === null) {
+        $ownerNumber = $booking->restaurant?->owner_whatsapp ?: ($config['owner_number'] ?? null);
+
+        if (empty($config['token']) || empty($config['phone_id']) || empty($ownerNumber)) {
+            Log::info('WhatsApp owner alert skipped: not configured', ['booking_id' => $this->bookingId]);
+
             return;
         }
 
@@ -57,7 +59,7 @@ class SendOwnerWhatsAppAlert implements ShouldQueue
             ->asJson()
             ->post("https://graph.facebook.com/v21.0/{$config['phone_id']}/messages", [
                 'messaging_product' => 'whatsapp',
-                'to' => Phone::whatsapp((string) $config['owner_number']),
+                'to' => Phone::whatsapp((string) $ownerNumber),
                 'type' => 'template',
                 'template' => [
                     'name' => $config['templates']['owner_alert'] ?? 'booking_alert_owner',
@@ -85,8 +87,9 @@ class SendOwnerWhatsAppAlert implements ShouldQueue
 
     private function message(Booking $booking): string
     {
+        $restaurantName = $booking->restaurant?->name ?? 'Savannah Grill';
         $lines = [
-            'New booking',
+            'New booking at '.$restaurantName,
             'Date: '.$booking->starts_at->format('D j M Y'),
             'Time: '.$booking->starts_at->format('g:i A'),
             'Party: '.$booking->party_size.' people',

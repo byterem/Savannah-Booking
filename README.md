@@ -82,8 +82,9 @@ There is no public sign-up. The logins come from `.env` through `StaffUserSeeder
 
 | Role | What they can do |
 |---|---|
-| Owner | Today and Calendar; add a booking by hand; confirm and cancel bookings; mark a booking as Seated, Completed or No-show; mark a deposit as paid; block and unblock days; view Reports, download CSV and print summary report; edit opening hours and tables in Settings. |
-| Receptionist | Today and Calendar; add a booking by hand; confirm and cancel bookings; mark a booking as Seated, Completed or No-show. Cannot open Reports or Settings, mark a deposit, or block days (the server refuses with 403). |
+| Platform Admin | No restaurant assigned. Manages all restaurants under **Restaurants** (`/admin/restaurants`): add, edit, publish/hide, upload cover photos, and create owner logins with temporary passwords. |
+| Owner | Scoped to their own restaurant. Today and Calendar; add a booking by hand; confirm and cancel bookings; mark a booking as Seated, Completed or No-show; mark a deposit as paid; block and unblock days; view Reports, download CSV and print summary report; edit opening hours and tables in Settings; change password. |
+| Receptionist | Scoped to their own restaurant. Today and Calendar; add a booking by hand; confirm and cancel bookings; mark a booking as Seated, Completed or No-show; change password. Cannot open Reports or Settings, mark a deposit, or block days (the server refuses with 403). |
 
 ## 5. Branching rules
 
@@ -123,7 +124,7 @@ Run the tests:
 php artisan test
 ```
 
-Current state: 147 tests, 700 assertions, all pass.
+Current state: 155 tests, all pass.
 
 Test database setup:
 
@@ -222,6 +223,8 @@ What the client can do now:
 - **Small groups are confirmed at once.** Parties of 4 or fewer are confirmed automatically. Parties of 5 or more wait for the owner to confirm.
 - **Big groups.** Up to 12 people can book. The app joins tables together for them. Groups of 8 or more need a KES 5,000 deposit, paid by M-Pesa outside the app.
 - **No double bookings.** A table is held for 90 minutes. Two people cannot take the same table at the same time, even if they book at the same second.
+- **Restaurant directory.** The home page (`/`) lists published restaurants with live name search, cuisine and area filters, Open now/Closed status, and pagination. Each restaurant has a details page (`/r/{slug}`), booking form (`/r/{slug}/book`), and confirmation/cancel link (`/r/{slug}/booking/{token}`). Old `/booking/{token}` links redirect automatically. Hidden restaurants return 404.
+- **Platform admin (multi-restaurant).** Log in as a `platform_admin` user to add, edit, publish, or hide restaurants under `/admin/restaurants`, upload cover photos (JPG/PNG/WebP, max 2 MB), and create owner logins with temporary passwords. Every staff user can change their password at `/password`, and accounts with temporary passwords are required to change it on first login. For local demos only, run `php artisan db:seed --class=DemoRestaurantsSeeder` (refuses to run when `APP_ENV=production`).
 - **Owner dashboard.** Staff log in and see Today and Calendar with bookings, guest counts, tables in use and bookings to confirm. They can confirm or cancel bookings.
 - **Reports (owner only).** Date-range analytics in Africa/Nairobi time with previous-period comparisons, HTML/CSS charts (daily, weekday, hour, status split), busy-times heat map, streamed CSV export (with opt-in guest name and phone checkbox, formula-injection guard, and audit log without personal data), and a printable summary report. To save as PDF, click **Print / Save as PDF** on the Reports page, press **Print**, and choose **Save as PDF** as the destination in your browser.
 - **Deposits.** Only the owner can mark a deposit as paid. The receptionist cannot.

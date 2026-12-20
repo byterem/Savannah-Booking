@@ -2,11 +2,14 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\BelongsToRestaurant;
 use Illuminate\Database\Eloquent\Model;
 
 class BlockedDay extends Model
 {
-    protected $fillable = ['date', 'reason'];
+    use BelongsToRestaurant;
+
+    protected $fillable = ['restaurant_id', 'date', 'reason'];
 
     protected $casts = [
         'date' => 'date',

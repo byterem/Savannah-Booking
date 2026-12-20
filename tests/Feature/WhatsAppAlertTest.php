@@ -28,7 +28,7 @@ class WhatsAppAlertTest extends TestCase
 
     private function book(array $override = []): TestResponse
     {
-        return $this->post('/book', array_merge([
+        return $this->post('/r/savannah-grill/book', array_merge([
             'date' => Carbon::now()->next(Carbon::TUESDAY)->toDateString(),
             'time' => '13:00',
             'party_size' => 6,
@@ -131,7 +131,7 @@ class WhatsAppAlertTest extends TestCase
         $raw = basename(parse_url($response->headers->get('Location'), PHP_URL_PATH));
         $this->assertSame(40, strlen($raw));
         $this->assertSame(Booking::hashCancelToken($raw), $booking->cancel_token);
-        $this->get('/booking/'.$raw)->assertOk();
+        $this->get('/r/savannah-grill/booking/'.$raw)->assertOk();
         $this->assertSame('pending', $booking->status);
     }
 

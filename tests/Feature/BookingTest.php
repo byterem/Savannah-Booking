@@ -29,7 +29,7 @@ class BookingTest extends TestCase
 
     private function book(array $override = [])
     {
-        return $this->post('/book', array_merge([
+        return $this->post('/r/savannah-grill/book', array_merge([
             'date' => $this->tuesday(),
             'time' => '13:00',
             'party_size' => 2,

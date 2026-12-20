@@ -193,11 +193,11 @@ class LivewireUiTest extends TestCase
 
     public function test_time_list_stays_inside_a_normal_post_form_without_javascript(): void
     {
-        $this->get('/')
+        $this->get('/r/savannah-grill/book')
             ->assertOk()
             ->assertDontSee('Show times')
             ->assertSee('method="POST"', false)
-            ->assertSee('action="'.route('booking.store').'"', false)
+            ->assertSee('action="'.route('restaurants.booking.store', 'savannah-grill').'"', false)
             ->assertSee('name="date"', false)
             ->assertSee('name="party_size"', false)
             ->assertSee('name="time"', false)

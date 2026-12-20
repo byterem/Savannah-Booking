@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\StoreBookingRequest;
 use App\Jobs\SendOwnerWhatsAppAlert;
 use App\Models\Booking;
-use App\Models\OpeningHour;
+use App\Models\Restaurant;
 use App\Services\BookingService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -15,24 +15,26 @@ class BookingController extends Controller
 {
     public function __construct(private BookingService $bookings) {}
 
-    public function create()
+    public function create(string $slug)
     {
-        $day = $this->pickedDay(request()->query('date', old('date')));
+        $restaurant = $this->findPublishedRestaurant($slug);
+        $day = $this->pickedDay(request()->query('date', old('date')), $restaurant);
 
         return view('book', [
-            'slots' => $this->bookings->slotsFor($day),
+            'restaurant' => $restaurant,
+            'slots' => $this->bookings->slotsFor($day, $restaurant),
             'day' => $day,
-            'closed' => $this->bookings->hoursFor($day) === null,
-            'hoursSummary' => OpeningHour::summary(),
+            'closed' => $this->bookings->hoursFor($day, $restaurant) === null,
+            'hoursSummary' => $restaurant->hoursSummary(),
             'cfg' => config('restaurant'),
         ]);
     }
 
-    public function store(StoreBookingRequest $request)
+    public function store(StoreBookingRequest $request, string $slug)
     {
-        $booking = $this->bookings->create($request->validated());
+        $restaurant = $this->findPublishedRestaurant($slug);
+        $booking = $this->bookings->create($request->validated(), 'online', $restaurant);
 
-        // The alert is a queued job, so a slow or failed WhatsApp message never blocks the booking.
         try {
             SendOwnerWhatsAppAlert::dispatch($booking->id);
         } catch (Throwable $e) {
@@ -42,14 +44,27 @@ class BookingController extends Controller
             ]);
         }
 
-        return redirect()->route('booking.show', $booking->plainCancelToken);
+        return redirect()->route('restaurants.booking.show', [
+            'slug' => $restaurant->slug,
+            'token' => $booking->plainCancelToken,
+        ]);
     }
 
-    public function show(string $token)
+    public function show(string $slug, string $token)
     {
-        $booking = Booking::findByCancelToken($token);
+        $restaurant = $this->findPublishedRestaurant($slug);
+        $hash = Booking::hashCancelToken($token);
+
+        $booking = Booking::withoutGlobalScopes()
+            ->where('restaurant_id', $restaurant->id)
+            ->where(function ($query) use ($hash) {
+                $query->where('cancel_token', $hash)
+                    ->orWhere('reminder_token', $hash);
+            })
+            ->firstOrFail();
 
         return view('booked', [
+            'restaurant' => $restaurant,
             'booking' => $booking,
             'token' => $token,
             'cfg' => config('restaurant'),
@@ -57,33 +72,68 @@ class BookingController extends Controller
         ]);
     }
 
-    public function cancel(string $token)
+    public function cancel(string $slug, string $token)
     {
-        $booking = Booking::findByCancelToken($token);
+        $restaurant = $this->findPublishedRestaurant($slug);
+        $hash = Booking::hashCancelToken($token);
+
+        $booking = Booking::withoutGlobalScopes()
+            ->where('restaurant_id', $restaurant->id)
+            ->where(function ($query) use ($hash) {
+                $query->where('cancel_token', $hash)
+                    ->orWhere('reminder_token', $hash);
+            })
+            ->firstOrFail();
 
         if ($booking->status === 'cancelled') {
-            return redirect()->route('booking.show', $token)
+            return redirect()->route('restaurants.booking.show', ['slug' => $restaurant->slug, 'token' => $token])
                 ->with('status', 'This booking is already cancelled.');
         }
 
         if (! $this->bookings->canDinerCancel($booking)) {
-            return redirect()->route('booking.show', $token)
+            return redirect()->route('restaurants.booking.show', ['slug' => $restaurant->slug, 'token' => $token])
                 ->with('error', 'Please call us to change this booking.');
         }
 
         $booking->update(['status' => 'cancelled']);
 
-        return redirect()->route('booking.show', $token)
+        return redirect()->route('restaurants.booking.show', ['slug' => $restaurant->slug, 'token' => $token])
             ->with('status', 'Your booking is cancelled. The tables are free again.');
     }
 
-    private function pickedDay(mixed $input): Carbon
+    /** Old /booking/{token} links redirect to /r/{slug}/booking/{token}. */
+    public function legacyShow(string $token)
+    {
+        $booking = Booking::withoutGlobalScopes()
+            ->with('restaurant')
+            ->where(function ($query) use ($token) {
+                $hash = Booking::hashCancelToken($token);
+                $query->where('cancel_token', $hash)
+                    ->orWhere('reminder_token', $hash);
+            })
+            ->firstOrFail();
+
+        return redirect()->route('restaurants.booking.show', [
+            'slug' => $booking->restaurant->slug,
+            'token' => $token,
+        ], 301);
+    }
+
+    private function findPublishedRestaurant(string $slug): Restaurant
+    {
+        return Restaurant::published()
+            ->with('openingHours')
+            ->where('slug', $slug)
+            ->firstOrFail();
+    }
+
+    private function pickedDay(mixed $input, Restaurant $restaurant): Carbon
     {
         if (is_string($input) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $input, $m)
             && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
             return Carbon::createFromFormat('Y-m-d', $input)->startOfDay();
         }
 
-        return $this->bookings->nextOpenDate(today());
+        return $this->bookings->nextOpenDate(today(), $restaurant);
     }
 }

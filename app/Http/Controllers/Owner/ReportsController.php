@@ -20,7 +20,7 @@ class ReportsController extends Controller
 
         return view('owner.reports', [
             'active' => 'reports',
-            'report' => $reports->build($from, $to),
+            'report' => $reports->build($from, $to, $request->user()->restaurant_id),
             'presets' => $this->presets(),
         ]);
     }
@@ -33,7 +33,7 @@ class ReportsController extends Controller
 
         return response()
             ->view('owner.reports-print', [
-                'report' => $reports->build($from, $to),
+                'report' => $reports->build($from, $to, $request->user()->restaurant_id),
             ])
             ->header('Cache-Control', 'no-store');
     }

@@ -37,7 +37,7 @@ class ReportService
      *
      * @return array<string, mixed>
      */
-    public function build(Carbon $from, Carbon $to): array
+    public function build(Carbon $from, Carbon $to, ?int $restaurantId = null): array
     {
         $start = $from->copy()->timezone(self::TIMEZONE)->startOfDay();
         $end = $to->copy()->timezone(self::TIMEZONE)->endOfDay();
@@ -46,8 +46,8 @@ class ReportService
         $prevStart = $start->copy()->subDays($days)->startOfDay();
         $prevEnd = $start->copy()->subDay()->endOfDay();
 
-        $currentRows = $this->fetchRows($start, $end);
-        $previousRows = $this->fetchRows($prevStart, $prevEnd);
+        $currentRows = $this->fetchRows($start, $end, $restaurantId);
+        $previousRows = $this->fetchRows($prevStart, $prevEnd, $restaurantId);
 
         $current = $this->summarize($currentRows);
         $previous = $this->summarize($previousRows);
@@ -106,9 +106,9 @@ class ReportService
     /**
      * Fetch only unencrypted columns for the given Nairobi-time window.
      */
-    private function fetchRows(Carbon $start, Carbon $end): Collection
+    private function fetchRows(Carbon $start, Carbon $end, ?int $restaurantId = null): Collection
     {
-        return DB::table('bookings')
+        $query = DB::table('bookings')
             ->select([
                 'starts_at',
                 'created_at',
@@ -118,8 +118,13 @@ class ReportService
                 'deposit_required',
                 'deposit_paid',
             ])
-            ->whereBetween('starts_at', [$start->toDateTimeString(), $end->toDateTimeString()])
-            ->get()
+            ->whereBetween('starts_at', [$start->toDateTimeString(), $end->toDateTimeString()]);
+
+        if ($restaurantId !== null) {
+            $query->where('restaurant_id', $restaurantId);
+        }
+
+        return $query->get()
             ->map(function ($row) {
                 $startsAt = Carbon::parse($row->starts_at, self::TIMEZONE);
                 $createdAt = Carbon::parse($row->created_at, self::TIMEZONE);

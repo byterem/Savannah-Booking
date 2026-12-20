@@ -33,7 +33,7 @@ class SpecialRequestsTest extends TestCase
 
     private function book(array $override = [])
     {
-        return $this->post('/book', array_merge([
+        return $this->post('/r/savannah-grill/book', array_merge([
             'date' => '2027-01-05',
             'time' => '13:00',
             'party_size' => 2,
@@ -44,7 +44,7 @@ class SpecialRequestsTest extends TestCase
 
     public function test_diner_form_shows_the_special_requests_field(): void
     {
-        $this->get('/')
+        $this->get('/r/savannah-grill/book')
             ->assertOk()
             ->assertSee('Special requests (optional)')
             ->assertSee('name="special_requests"', false)

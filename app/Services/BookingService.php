@@ -6,26 +6,38 @@ use App\Models\BlockedDay;
 use App\Models\Booking;
 use App\Models\DiningTable;
 use App\Models\OpeningHour;
+use App\Models\Restaurant;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class BookingService
 {
-    /** Opening hours for a date, or null when that day is closed. */
-    public function hoursFor(Carbon $date): ?OpeningHour
+    public static function lockKey(int $restaurantId, string $date): int
     {
-        $hours = OpeningHour::where('day_of_week', $date->dayOfWeek)->first();
+        return crc32($restaurantId.':'.$date);
+    }
+
+    /** Opening hours for a date, or null when that day is closed. */
+    public function hoursFor(Carbon $date, int|Restaurant|null $restaurant = null): ?OpeningHour
+    {
+        $restaurantId = $this->resolveRestaurantId($restaurant);
+
+        $hours = OpeningHour::withoutGlobalScopes()
+            ->where('restaurant_id', $restaurantId)
+            ->where('day_of_week', $date->dayOfWeek)
+            ->first();
 
         return $hours && $hours->isOpen() ? $hours : null;
     }
 
     /** Time slots a diner can pick on a date, e.g. 11:00 ... 20:30 (last one still ends by closing). */
-    public function slotsFor(Carbon $date): array
+    public function slotsFor(Carbon $date, int|Restaurant|null $restaurant = null): array
     {
-        $hours = $this->hoursFor($date);
+        $hours = $this->hoursFor($date, $restaurant);
         if ($hours === null) {
             return [];
         }
@@ -43,11 +55,11 @@ class BookingService
     }
 
     /** Today if it is open, otherwise the next open day. */
-    public function nextOpenDate(Carbon $from): Carbon
+    public function nextOpenDate(Carbon $from, int|Restaurant|null $restaurant = null): Carbon
     {
         $day = $from->copy()->startOfDay();
         for ($i = 0; $i < 8; $i++) {
-            if ($this->hoursFor($day) !== null) {
+            if ($this->hoursFor($day, $restaurant) !== null) {
                 return $day;
             }
             $day->addDay();
@@ -60,32 +72,33 @@ class BookingService
      * Create a booking. Online bookings follow the auto-confirm rule.
      * Staff bookings are confirmed straight away, whatever the party size.
      */
-    public function create(array $data, string $source = 'online'): Booking
+    public function create(array $data, string $source = 'online', int|Restaurant|null $restaurant = null): Booking
     {
+        $restaurantId = $this->resolveRestaurantId($restaurant);
         $cfg = config('restaurant');
         $start = Carbon::parse($data['date'].' '.$data['time']);
         $end = $start->copy()->addMinutes($cfg['hold_minutes']);
         $size = (int) $data['party_size'];
 
-        if (BlockedDay::where('date', $start->toDateString())->exists()) {
+        if (BlockedDay::withoutGlobalScopes()->where('restaurant_id', $restaurantId)->where('date', $start->toDateString())->exists()) {
             $this->fail('date', 'Sorry, that day is not available for bookings. Please pick another date.');
         }
-        if ($this->hoursFor($start) === null) {
+        if ($this->hoursFor($start, $restaurantId) === null) {
             $this->fail('date', 'We are closed on that day. Please pick another day.');
         }
-        if (! in_array($start->format('H:i'), $this->slotsFor($start), true)) {
+        if (! in_array($start->format('H:i'), $this->slotsFor($start, $restaurantId), true)) {
             $this->fail('time', 'Please pick one of the times shown.');
         }
         if ($start->isPast()) {
             $this->fail('time', 'That time has already passed.');
         }
 
-        return DB::transaction(function () use ($data, $start, $end, $size, $cfg, $source) {
-            // One lock per day: two people booking the same day wait for each other,
-            // so the free-table check below cannot be fooled by a simultaneous request.
-            DB::select('select pg_advisory_xact_lock(?)', [crc32($start->toDateString())]);
+        return DB::transaction(function () use ($data, $start, $end, $size, $cfg, $source, $restaurantId) {
+            // One lock per restaurant per day: two people booking the same restaurant
+            // and day wait for each other, without blocking other restaurants.
+            DB::select('select pg_advisory_xact_lock(?)', [self::lockKey($restaurantId, $start->toDateString())]);
 
-            $tables = $this->pickTables($start, $end, $size);
+            $tables = $this->pickTables($restaurantId, $start, $end, $size);
             if ($tables === null) {
                 $this->fail('time', 'Sorry, no table is free at that time. Please try another time.');
             }
@@ -93,6 +106,7 @@ class BookingService
             $token = Str::random(40);
 
             $booking = Booking::create([
+                'restaurant_id' => $restaurantId,
                 'starts_at' => $start,
                 'ends_at' => $end,
                 'party_size' => $size,
@@ -127,16 +141,22 @@ class BookingService
     }
 
     /** Free tables for this time slot that seat the party, or null if there are none. */
-    private function pickTables(Carbon $start, Carbon $end, int $size): ?Collection
+    private function pickTables(int $restaurantId, Carbon $start, Carbon $end, int $size): ?Collection
     {
         $busy = DB::table('booking_dining_table as bt')
             ->join('bookings as b', 'b.id', '=', 'bt.booking_id')
+            ->where('b.restaurant_id', $restaurantId)
             ->whereIn('b.status', Booking::ACTIVE_STATUSES)
             ->where('b.starts_at', '<', $end)
             ->where('b.ends_at', '>', $start)
             ->pluck('bt.dining_table_id');
 
-        $free = DiningTable::whereNotIn('id', $busy)->orderBy('seats')->orderBy('id')->get();
+        $free = DiningTable::withoutGlobalScopes()
+            ->where('restaurant_id', $restaurantId)
+            ->whereNotIn('id', $busy)
+            ->orderBy('seats')
+            ->orderBy('id')
+            ->get();
 
         // 1. Best case: one table, the smallest that fits.
         $single = $free->first(fn ($t) => $t->seats >= $size);
@@ -156,6 +176,21 @@ class BookingService
         }
 
         return null;
+    }
+
+    private function resolveRestaurantId(int|Restaurant|null $restaurant): int
+    {
+        if ($restaurant instanceof Restaurant) {
+            return (int) $restaurant->id;
+        }
+        if (is_int($restaurant)) {
+            return $restaurant;
+        }
+        if (Auth::check() && Auth::user()->restaurant_id !== null) {
+            return (int) Auth::user()->restaurant_id;
+        }
+
+        return (int) Restaurant::defaultId();
     }
 
     private function fail(string $field, string $message): never

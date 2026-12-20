@@ -40,6 +40,20 @@ IN:
 6. Efficient database queries using only unencrypted columns, with reversible indexes only if needed.
 7. Same Tailwind and Livewire look, phone first, two-column desktop layout, and an empty state when there is no data.
 
+## Change Request 4 (approved by the owner, price agreed separately)
+
+IN:
+1. Restaurants table (name, unique slug, cuisine, area, address, price_range 1 to 4, about, cover image path, encrypted owner WhatsApp number, published yes/no). Reversible migration adding restaurant_id to tables, bookings, opening_hours, blocked_days, and users, creating one restaurant for existing Savannah Grill data, and assigning all existing rows to it, with indexes.
+2. Multi-restaurant scoping: staff users belong to a restaurant_id; platform_admin has no restaurant. Scope every owner-side query, list, action, report, CSV export, and setting to the staff user's restaurant via a shared global scope/policy. Per-day advisory lock includes restaurant_id.
+3. Public pages: "/" restaurant directory (cards with cover photo, name, cuisine, area, price range, Open now / Closed status, live search by name, cuisine/area filters via Livewire, pagination); "/r/{slug}" restaurant details page with hours and Book a table button; "/r/{slug}/book" booking form; "/r/{slug}/booking/{token}" confirmation and cancel page. Hidden restaurants return 404. Old "/booking/{token}" links redirect to the new URL. Avoid N+1 queries and lazy-load images.
+4. Platform admin "Restaurants" area (platform_admin only): add, edit, publish, and hide restaurants; create owner login (email + temporary password); cover photo upload (jpg, png, or webp, max 2 MB, real MIME check, random filename on public disk, deletes old file on replace); reserved slugs refused (owner, login, admin, book, r, booking).
+5. Password change page for every staff user, requiring a new password on first login when the account has a temporary password.
+6. WhatsApp owner alert and reminder use the restaurant's own owner WhatsApp number and include the restaurant name in the message text (token and phone ID stay in .env; log mode remains default).
+7. Owner side shows the restaurant's name in the header. Today, Calendar, Settings, Add booking, and Reports continue to work scoped to the restaurant.
+8. Page basics: title, meta description, Open Graph tags on every public page, and a sitemap listing published restaurants. Phone-first Tailwind/Livewire look following the approved designs.
+9. Demo seeder for 6 fake sample restaurants (tables, hours, placeholder images), refusing to run when APP_ENV=production.
+10. README updated with feature list, roles, setup, folder map, test count, and instructions for adding a restaurant.
+
 ## OUT (quoted separately)
 - Online deposit payments
 - SMS reminders
