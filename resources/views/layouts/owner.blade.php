@@ -28,7 +28,7 @@
         </form>
     </aside>
 
-    <div class="mx-auto w-full min-w-0 max-w-[720px] px-page pb-28 desk:mx-0 desk:max-w-none desk:px-8 desk:pt-8 desk:pb-10">
+    <div class="mx-auto w-full min-w-0 max-w-[720px] px-page pb-28 desk:mx-auto desk:max-w-[1440px] desk:px-8 desk:pt-8 desk:pb-10">
         <header class="flex items-center justify-between py-5 pb-2 desk:hidden">
             <span class="font-serif text-2xl font-bold text-brand">Savannah Grill</span>
             <span class="flex items-center gap-3 text-[15px] text-muted">

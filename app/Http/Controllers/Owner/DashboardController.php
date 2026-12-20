@@ -142,6 +142,44 @@ class DashboardController extends Controller
                 ->count(),
         ];
 
+        $upcomingStart = today()->addDay()->startOfDay();
+        $upcomingEnd = $upcomingStart->copy()->addDays(6)->endOfDay();
+        $upcomingByDate = Booking::query()
+            ->whereIn('status', Booking::ACTIVE_STATUSES)
+            ->whereBetween('starts_at', [$upcomingStart, $upcomingEnd])
+            ->get()
+            ->groupBy(fn ($booking) => $booking->starts_at->toDateString());
+
+        $comingUp = collect(range(0, 6))->map(function (int $offset) use ($upcomingStart, $upcomingByDate) {
+            $date = $upcomingStart->copy()->addDays($offset);
+            $items = $upcomingByDate->get($date->toDateString(), collect());
+
+            return [
+                'date' => $date,
+                'bookings' => $items->count(),
+                'guests' => $items->sum('party_size'),
+            ];
+        });
+
+        $weekStart = $day->copy()->startOfDay();
+        $weekEnd = $weekStart->copy()->addDays(6)->endOfDay();
+        $weekByDate = Booking::query()
+            ->whereIn('status', Booking::ACTIVE_STATUSES)
+            ->whereBetween('starts_at', [$weekStart, $weekEnd])
+            ->get()
+            ->groupBy(fn ($booking) => $booking->starts_at->toDateString());
+
+        $weekStrip = collect(range(0, 6))->map(function (int $offset) use ($weekStart, $weekByDate) {
+            $date = $weekStart->copy()->addDays($offset);
+            $items = $weekByDate->get($date->toDateString(), collect());
+
+            return [
+                'date' => $date,
+                'bookings' => $items->count(),
+                'guests' => $items->sum('party_size'),
+            ];
+        });
+
         return view($active === 'today' ? 'owner.today' : 'owner.calendar', [
             'day' => $day,
             'bookings' => $bookings,
@@ -149,6 +187,8 @@ class DashboardController extends Controller
             'active' => $active,
             'blockedToday' => BlockedDay::where('date', $day->toDateString())->first(),
             'blockedDays' => BlockedDay::orderBy('date')->get(),
+            'comingUp' => $comingUp,
+            'weekStrip' => $weekStrip,
         ]);
     }
 

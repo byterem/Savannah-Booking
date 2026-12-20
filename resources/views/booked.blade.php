@@ -1,8 +1,8 @@
 <x-layouts.guest title="Your booking">
-    <main class="mx-auto w-full max-w-md px-page py-6 desk:py-10">
-        <span class="font-serif text-2xl font-bold text-brand">Savannah Grill</span>
+    <main class="mx-auto flex min-h-screen w-full max-w-lg flex-col justify-center px-page py-8 desk:py-12">
+        <span class="text-center font-serif text-2xl font-bold text-brand">Savannah Grill</span>
 
-        <div class="mt-8 rounded-card border border-line bg-card p-5 desk:mt-12">
+        <div class="mt-6 rounded-card border border-line bg-card p-6 desk:p-8">
             @if (session('status'))
                 <div class="mb-4 rounded-xl bg-brand-soft px-3.5 py-3 text-[15px] text-brand">{{ session('status') }}</div>
             @endif

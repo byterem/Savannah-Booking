@@ -1,8 +1,8 @@
 <div>
     @if ($showPicker)
         <form method="GET" action="{{ route('owner.calendar') }}" class="mb-5 flex flex-wrap items-end gap-2 desk:gap-3">
-            <x-field label="Pick a date" for="date" :error="$errors->first('date')" class="w-full min-w-0 desk:w-auto">
-                <x-input id="date" type="date" name="date" value="{{ $day->toDateString() }}" wire:model.live="date" class="min-w-0 desk:w-56" />
+            <x-field label="Pick a date" for="date" :error="$errors->first('date')" class="min-w-0">
+                <x-input id="date" type="date" name="date" value="{{ $day->toDateString() }}" wire:model.live="date" class="w-48 min-w-0 desk:w-56" />
             </x-field>
             <x-button class="w-auto shrink-0 px-6">Show</x-button>
         </form>
@@ -54,13 +54,19 @@
 
     <div wire:loading.remove wire:target="date">
         @if ($bookings->isEmpty())
-            <div class="anim-row rounded-card border border-line bg-card px-4 py-8 text-center text-muted">{{ $emptyMessage }}</div>
+            <div class="anim-row rounded-card border border-line bg-card px-5 py-10 text-center">
+                <p class="font-serif text-xl font-bold text-ink">{{ $emptyMessage }}</p>
+                <p class="mt-1 text-sm text-muted">When guests book online or by phone, they will appear here.</p>
+                <div class="mt-5">
+                    <x-button :href="route('owner.bookings.create')" class="w-full desk:w-auto">Add booking</x-button>
+                </div>
+            </div>
         @else
             @php
-                $cols = 'desk:grid-cols-[76px_minmax(0,1fr)_112px_92px_132px_320px]';
+                $cols = 'desk:grid-cols-[72px_minmax(0,1fr)_88px_72px_108px_minmax(150px,220px)]';
             @endphp
 
-            <div class="hidden gap-x-3 rounded-t-card border border-b-0 border-line bg-table-head px-4 py-3 text-[13px] font-semibold text-muted desk:grid {{ $cols }}">
+            <div class="hidden gap-x-2.5 rounded-t-card border border-b-0 border-line bg-table-head px-4 py-3 text-[13px] font-semibold text-muted desk:grid {{ $cols }}">
                 <span>Time</span>
                 <span>Guest</span>
                 <span>Party</span>
@@ -80,7 +86,7 @@
                 @endphp
 
                 <div wire:key="booking-{{ $booking->id }}"
-                    class="anim-row mb-3.5 grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 gap-y-2 rounded-card border border-line bg-card p-4 transition-colors hover:border-field [grid-template-areas:'time_name_status''party_party_party''tables_tables_tables''phone_phone_phone''actions_actions_actions'] desk:mb-0 desk:grid-cols-[76px_minmax(0,1fr)_112px_92px_132px_320px] desk:items-center desk:gap-x-3 desk:gap-y-1 desk:rounded-none desk:border-t-0 desk:px-4 desk:py-3 desk:last:rounded-b-card desk:hover:bg-cream/60 desk:[grid-template-areas:'time_name_party_tables_status_actions''phone_name_party_tables_status_actions']">
+                    class="anim-row mb-3.5 grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-3 gap-y-2 rounded-card border border-line bg-card p-4 transition-colors hover:border-field [grid-template-areas:'time_name_status''party_party_party''tables_tables_tables''phone_phone_phone''actions_actions_actions'] desk:mb-0 desk:grid-cols-[72px_minmax(0,1fr)_88px_72px_108px_minmax(150px,220px)] desk:items-center desk:gap-x-2.5 desk:gap-y-1 desk:rounded-none desk:border-t-0 desk:px-4 desk:py-3 desk:last:rounded-b-card desk:hover:bg-cream/60 desk:[grid-template-areas:'time_name_party_tables_status_actions''phone_name_party_tables_status_actions']">
                     <span class="[grid-area:time] whitespace-nowrap text-[17px] font-bold">{{ $booking->starts_at->format('g:i A') }}</span>
 
                     <span class="[grid-area:name] min-w-0 break-words text-[17px] font-bold">
@@ -110,7 +116,7 @@
 
                     <span class="[grid-area:phone] min-w-0 break-words text-[15px] text-muted desk:text-[13px]">{{ $booking->phone }}</span>
 
-                    <div class="[grid-area:actions] mt-2 flex flex-wrap gap-2 empty:hidden desk:mt-0 desk:flex-nowrap desk:justify-end">
+                    <div class="[grid-area:actions] mt-2 flex flex-wrap gap-2 empty:hidden desk:mt-0 desk:gap-1.5 desk:justify-end">
                         @if ($canConfirm)
                             @php $target = 'confirm('.$booking->id.')'; @endphp
                             <x-button type="button" wire:click="confirm({{ $booking->id }})" wire:loading.attr="disabled" wire:target="{{ $target }}"
