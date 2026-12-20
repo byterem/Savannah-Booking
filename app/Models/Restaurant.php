@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 class Restaurant extends Model
 {
@@ -74,6 +75,10 @@ class Restaurant extends Model
     {
         if (! $this->cover_image) {
             return null;
+        }
+
+        if (Str::startsWith($this->cover_image, ['http://', 'https://'])) {
+            return $this->cover_image;
         }
 
         return Storage::disk('public')->url($this->cover_image);

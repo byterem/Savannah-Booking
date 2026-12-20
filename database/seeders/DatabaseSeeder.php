@@ -17,6 +17,9 @@ class DatabaseSeeder extends Seeder
         $this->call([
             DiningTableSeeder::class,
             StaffUserSeeder::class,
+            DemoRestaurantsSeeder::class,
+            BookingSeeder::class,
+            BlockedDaySeeder::class,
         ]);
     }
 }
