@@ -13,9 +13,9 @@
             @if ($booking->status === 'cancelled')
                 <h1 class="text-center font-serif text-3xl font-bold text-ink">Booking cancelled</h1>
             @elseif ($booking->status === 'confirmed')
-                <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand" aria-hidden="true">
+                <div class="check-circle mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-brand" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" class="h-8 w-8 text-white">
-                        <path d="M5 13l4 4L19 7" />
+                        <path class="check-path" d="M5 13l4 4L19 7" />
                     </svg>
                 </div>
                 <h1 class="mt-4 text-center font-serif text-3xl font-bold text-ink">You're booked!</h1>

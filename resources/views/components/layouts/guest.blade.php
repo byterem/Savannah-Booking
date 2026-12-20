@@ -8,6 +8,8 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-screen bg-cream font-sans text-ink antialiased">
-    {{ $slot }}
+    <div class="anim-page">
+        {{ $slot }}
+    </div>
 </body>
 </html>

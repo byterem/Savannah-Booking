@@ -16,8 +16,9 @@ class SecurityHeaders
     /** Put the same headers on normal responses and on error pages. */
     public static function apply(Response $response): Response
     {
+        // Livewire and Alpine.js evaluate small expressions in the browser, so scripts need 'unsafe-eval'.
         $headers = [
-            'Content-Security-Policy' => "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'",
+            'Content-Security-Policy' => "default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'self'",
             'X-Frame-Options' => 'DENY',
             'X-Content-Type-Options' => 'nosniff',
             'Referrer-Policy' => 'strict-origin-when-cross-origin',

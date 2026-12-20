@@ -14,7 +14,7 @@
 | Part | Choice |
 |---|---|
 | Back end | Laravel (PHP 8.2+) |
-| Front end | Laravel Blade pages with Tailwind CSS, phone first |
+| Front end | Laravel Blade pages with Livewire (Alpine.js comes with it) and Tailwind CSS, phone first |
 | Database | PostgreSQL |
 | Outside services | WhatsApp Business Cloud API (alert to the owner on a new booking) |
 
@@ -43,7 +43,9 @@ Fill in `.env` before `migrate:fresh --seed`:
 
 For real WhatsApp alerts, run `php artisan queue:work` in a second terminal (see section 13). In the default `log` mode the message is written to `storage/logs/laravel.log`.
 
-The look (colours, fonts, spacing) lives in the Tailwind theme in `resources/css/app.css`. Change it there to restyle the whole app.
+The look (colours, fonts, spacing) lives in the Tailwind theme in `resources/css/app.css`. Change it there to restyle the whole app. Short animations (page content, rows, toasts and the booking check mark) are in the same file, and they turn off when the device asks for reduced motion.
+
+Livewire and Alpine.js are the only front-end libraries. Owner Today/Calendar row actions and the booking time list use Livewire. The booking form still posts as a normal form when JavaScript is off.
 
 **Windows note:** PHP and PostgreSQL may not be on your `PATH`. Add their folders to `PATH` (or run `php` by its full path, for example in Laragon). To try the booking form on a real phone on the same Wi-Fi, run `php artisan serve --host=0.0.0.0` and open `http://<your-computer-ip>:8000` on the phone. Allow port 8000 through Windows Firewall. Run `npm run build` first.
 
@@ -116,7 +118,7 @@ Run the tests:
 php artisan test
 ```
 
-Current state: 80 tests, 392 assertions, all pass.
+Current state: 91 tests, 436 assertions, all pass.
 
 Test database setup:
 
@@ -182,14 +184,17 @@ app/Http/        controllers for the booking form, staff login and owner pages
 app/Http/Middleware/ security headers on every response, and staff session timeout
 app/Jobs/        SendOwnerWhatsAppAlert (queued WhatsApp alert)
 app/Models/      Booking, DiningTable, BlockedDay, OpeningHour, User
+app/Livewire/    DayBookings (owner Today/Calendar list and row actions),
+                 BookingForm (booking date, party size and live time list)
 app/Services/    BookingService (time slots, table picking, double-booking lock, create)
 config/          restaurant.php (hold time, party limits, deposit, free cancel hours);
                  services.php (WhatsApp keys)
 database/        migrations/ (bookings, tables, user roles, blocked days, opening hours);
                  seeders/ (DiningTableSeeder: 12 tables / 40 seats;
                  StaffUserSeeder: owner and receptionist logins from .env)
-resources/       css/app.css (Tailwind theme); views/ (booking form, confirmation, login,
-                 owner Today, Calendar and Settings, components, layouts); js/app.js (empty)
+resources/       css/app.css (Tailwind theme and motion); views/ (booking form, confirmation, login,
+                 owner Today, Calendar and Settings, livewire/, components, layouts);
+                 js/app.js (fading toast for Livewire messages)
 routes/          web.php (diner and owner routes)
 tests/           Feature/ tests (booking, diner cancel, blocked days, owner auth,
                  owner dashboard, settings, WhatsApp alert, security and staff login

@@ -10,7 +10,7 @@
 @php($role = auth()->user()->isOwner() ? 'Owner' : 'Receptionist')
 
 <div class="flex min-h-screen">
-    <aside class="sticky top-0 hidden h-screen w-[250px] shrink-0 flex-col bg-brand p-6 text-white desk:flex">
+    <aside class="sticky top-0 hidden h-screen w-[230px] shrink-0 flex-col bg-brand p-6 text-white desk:flex">
         <div class="font-serif text-2xl font-bold leading-tight">
             Savannah Grill
             <span class="mt-1 block font-sans text-sm font-normal text-brand-light">{{ $role }}</span>
@@ -24,33 +24,35 @@
         </nav>
         <form method="POST" action="{{ route('logout') }}" class="mt-auto">
             @csrf
-            <button type="submit" class="min-h-11 w-full cursor-pointer rounded-field border border-white/35 px-3.5 py-2.5 text-[15px] text-white hover:bg-white/10">Log out</button>
+            <button type="submit" class="min-h-11 w-full cursor-pointer rounded-field border border-white/35 px-3.5 py-2.5 text-[15px] text-white transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-brand">Log out</button>
         </form>
     </aside>
 
-    <div class="mx-auto w-full min-w-0 max-w-[720px] px-page pb-28 desk:mx-0 desk:max-w-none desk:px-10 desk:pt-8 desk:pb-10">
+    <div class="mx-auto w-full min-w-0 max-w-[720px] px-page pb-28 desk:mx-0 desk:max-w-none desk:px-8 desk:pt-8 desk:pb-10">
         <header class="flex items-center justify-between py-5 pb-2 desk:hidden">
             <span class="font-serif text-2xl font-bold text-brand">Savannah Grill</span>
             <span class="flex items-center gap-3 text-[15px] text-muted">
                 {{ $role }}
                 <form method="POST" action="{{ route('logout') }}">
                     @csrf
-                    <button type="submit" class="min-h-11 cursor-pointer px-1 underline">Log out</button>
+                    <button type="submit" class="min-h-11 cursor-pointer rounded-field px-1 underline focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50">Log out</button>
                 </form>
             </span>
         </header>
 
-        <main>
+        <main class="anim-page">
             @if (session('success'))
-                <div class="mb-4 rounded-xl bg-brand-soft px-3.5 py-3 text-[15px] text-brand">{{ session('success') }}</div>
+                <div class="anim-row mb-4 rounded-xl bg-brand-soft px-3.5 py-3 text-[15px] text-brand">{{ session('success') }}</div>
             @endif
             @if (session('error'))
-                <div class="mb-4 rounded-xl bg-warn-bg px-3.5 py-3 text-[15px] text-warn-ink">{{ session('error') }}</div>
+                <div class="anim-row mb-4 rounded-xl bg-warn-bg px-3.5 py-3 text-[15px] text-warn-ink">{{ session('error') }}</div>
             @endif
             @yield('content')
         </main>
     </div>
 </div>
+
+<div id="toast-region" class="pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center px-4" aria-live="polite" aria-atomic="true"></div>
 
 <nav class="fixed inset-x-0 bottom-0 flex gap-2 bg-cream px-4 pb-4 pt-3 desk:hidden">
     <x-nav-link :href="route('owner.today')" :active="$active === 'today'">Today</x-nav-link>

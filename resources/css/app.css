@@ -3,6 +3,7 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 @source '../views/**/*.blade.php';
+@source '../js/**/*.js';
 
 /*
  * Brand theme. Change colours, fonts, radius and spacing here to restyle the whole app.
@@ -33,5 +34,100 @@
     --radius-pill: 999px;
 
     --spacing-page: 1.25rem;
-    --breakpoint-desk: 56.25rem;
+    --breakpoint-desk: 75rem;
+}
+
+/*
+ * Short, subtle motion (150 to 250 ms). Page content, rows, toasts and the
+ * booking check mark use these classes. Motion is off for users who ask for less.
+ */
+@keyframes fade-slide-in {
+    from {
+        opacity: 0;
+        transform: translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes fade-slide-out {
+    to {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+}
+
+@keyframes check-pop {
+    from {
+        opacity: 0;
+        transform: scale(0.85);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+@keyframes check-draw {
+    to {
+        stroke-dashoffset: 0;
+    }
+}
+
+@keyframes skeleton-pulse {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.55;
+    }
+}
+
+.anim-page {
+    animation: fade-slide-in 220ms ease-out both;
+}
+
+.anim-row {
+    animation: fade-slide-in 180ms ease-out both;
+}
+
+.anim-toast {
+    animation: fade-slide-in 180ms ease-out both;
+}
+
+.anim-toast-out {
+    animation: fade-slide-out 180ms ease-in forwards;
+}
+
+.check-circle {
+    animation: check-pop 200ms ease-out both;
+}
+
+.check-path {
+    stroke-dasharray: 30;
+    stroke-dashoffset: 30;
+    animation: check-draw 250ms ease-out 100ms forwards;
+}
+
+.skeleton {
+    background-color: var(--color-neutral-bg);
+    border-radius: 6px;
+    animation: skeleton-pulse 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation: none !important;
+        transition: none !important;
+        scroll-behavior: auto !important;
+    }
+
+    .check-path {
+        stroke-dashoffset: 0;
+    }
 }
