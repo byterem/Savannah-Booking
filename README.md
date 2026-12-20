@@ -43,6 +43,8 @@ Fill in `.env` before `migrate:fresh --seed`:
 
 For real WhatsApp alerts, run `php artisan queue:work` in a second terminal (see section 13). In the default `log` mode the message is written to `storage/logs/laravel.log`.
 
+Run `php artisan schedule:work` in a third terminal so the auto-release command runs. It cancels pending bookings that got no answer from the owner in time (`restaurant.pending_release_hours`, default 12 hours).
+
 The look (colours, fonts, spacing) lives in the Tailwind theme in `resources/css/app.css`. Change it there to restyle the whole app. Short animations (page content, rows, toasts and the booking check mark) are in the same file, and they turn off when the device asks for reduced motion.
 
 Livewire and Alpine.js are the only front-end libraries. Owner Today/Calendar row actions and the booking time list use Livewire. The booking form still posts as a normal form when JavaScript is off.
@@ -77,8 +79,8 @@ There is no public sign-up. The logins come from `.env` through `StaffUserSeeder
 
 | Role | What they can do |
 |---|---|
-| Owner | Today and Calendar; confirm and cancel bookings; mark a deposit as paid; block and unblock days; edit opening hours and tables in Settings. |
-| Receptionist | Today and Calendar; confirm and cancel bookings. Cannot open Settings, mark a deposit, or block days (the server refuses with 403). |
+| Owner | Today and Calendar; add a booking by hand; confirm and cancel bookings; mark a booking as Seated, Completed or No-show; mark a deposit as paid; block and unblock days; edit opening hours and tables in Settings. |
+| Receptionist | Today and Calendar; add a booking by hand; confirm and cancel bookings; mark a booking as Seated, Completed or No-show. Cannot open Settings, mark a deposit, or block days (the server refuses with 403). |
 
 ## 5. Branching rules
 
@@ -118,7 +120,7 @@ Run the tests:
 php artisan test
 ```
 
-Current state: 91 tests, 436 assertions, all pass.
+Current state: 119 tests, 554 assertions, all pass.
 
 Test database setup:
 
@@ -157,7 +159,7 @@ Tag releases `v0.1.0`, `v0.2.0`. Back up the database before each release. Write
 
 ## 13. WhatsApp owner alert
 
-When a diner books, a queued job sends the owner a WhatsApp message with the date, time, party size, name, phone and whether the booking needs approval or a deposit. The job runs on the queue; run `php artisan queue:work` on the server so alerts are sent.
+When a diner books, a queued job sends the owner a WhatsApp message with the date, time, party size, name, phone, special requests (when given) and whether the booking needs approval or a deposit. The job runs on the queue; run `php artisan queue:work` on the server so alerts are sent.
 
 Keys go in `.env` (never commit them):
 
@@ -187,18 +189,20 @@ app/Models/      Booking, DiningTable, BlockedDay, OpeningHour, User
 app/Livewire/    DayBookings (owner Today/Calendar list and row actions),
                  BookingForm (booking date, party size and live time list)
 app/Services/    BookingService (time slots, table picking, double-booking lock, create)
-config/          restaurant.php (hold time, party limits, deposit, free cancel hours);
-                 services.php (WhatsApp keys)
-database/        migrations/ (bookings, tables, user roles, blocked days, opening hours);
+app/Console/     Commands/ReleasePendingBookings (auto-release pending bookings)
+config/          restaurant.php (hold time, party limits, deposit, free cancel hours,
+                 pending auto-release hours); services.php (WhatsApp keys)
+database/        migrations/ (bookings, tables, user roles, blocked days, opening hours,
+                 source and special requests on bookings);
                  seeders/ (DiningTableSeeder: 12 tables / 40 seats;
                  StaffUserSeeder: owner and receptionist logins from .env)
 resources/       css/app.css (Tailwind theme and motion); views/ (booking form, confirmation, login,
-                 owner Today, Calendar and Settings, livewire/, components, layouts);
+                 owner Today, Calendar, Add booking and Settings, livewire/, components, layouts);
                  js/app.js (fading toast for Livewire messages)
-routes/          web.php (diner and owner routes)
+routes/          web.php (diner and owner routes); console.php (auto-release schedule)
 tests/           Feature/ tests (booking, diner cancel, blocked days, owner auth,
-                 owner dashboard, settings, WhatsApp alert, security and staff login
-                 security)
+                 owner dashboard, settings, WhatsApp alert, staff bookings, booking
+                 statuses, special requests, auto-release, security and staff login security)
 ```
 
 ## 15. Release notes: v0.1.0
@@ -228,8 +232,9 @@ Do these steps before the site takes real bookings:
 4. **Staff passwords:** set strong values for `OWNER_PASSWORD` and `RECEPTION_PASSWORD`. The seeder refuses to run in production with a sample password. Passwords are stored hashed (bcrypt).
 5. **Database:** use a strong database password, take a backup before go-live, then run `php artisan migrate --force`. The migrations encrypt old guest names and phones, and hash old cancel tokens.
 6. **Queue:** set the WhatsApp keys, set `WHATSAPP_MODE=cloud` if real alerts are wanted, and run `php artisan queue:work` under a process manager so alerts are sent.
-7. **Sessions and limits:** staff sessions end after 2 hours of no activity. Five failed logins lock that email and IP for 5 minutes. The booking form, cancel action and login page have rate limits.
-8. **Cookies:** session cookie is `Secure`, `HttpOnly` and `SameSite=Lax` in production.
-9. **Checks on the live site:** make a test booking, open its link, cancel it, log in as owner and receptionist, and try a wrong cancel link (must show 404).
-10. **Dependencies:** run `composer audit` and `npm audit` and fix anything serious before launch.
-11. **Headers:** confirm these headers on a live page: `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Strict-Transport-Security`.
+7. **Scheduler:** add a cron entry (`* * * * * php artisan schedule:run`) so the pending booking auto-release runs every five minutes. Set `restaurant.pending_release_hours` in `config/restaurant.php` if the owner wants a different limit.
+8. **Sessions and limits:** staff sessions end after 2 hours of no activity. Five failed logins lock that email and IP for 5 minutes. The booking form, cancel action and login page have rate limits.
+9. **Cookies:** session cookie is `Secure`, `HttpOnly` and `SameSite=Lax` in production.
+10. **Checks on the live site:** make a test booking, open its link, cancel it, log in as owner and receptionist, and try a wrong cancel link (must show 404).
+11. **Dependencies:** run `composer audit` and `npm audit` and fix anything serious before launch.
+12. **Headers:** confirm these headers on a live page: `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Strict-Transport-Security`.

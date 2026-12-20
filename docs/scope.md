@@ -11,6 +11,14 @@ Approved by: the owner (WhatsApp "I agree"). Delivery: Monday 8 February 2027. P
 - WhatsApp alert to the owner
 - Added after review: diner cancel link (free up to 3 hours before), deposit marked "paid" by the owner (collected by M-Pesa outside the app)
 
+## Change Request 1 (approved by the owner, price agreed separately)
+
+IN:
+1. Staff add a booking by hand (owner and receptionist), with a Source label: online or staff.
+2. New statuses: Seated, Completed and No-show, with buttons on the Today view.
+3. Notes: an optional "Special requests" field (max 300 characters) on the diner form and the staff form.
+4. Auto-release: a pending booking with no answer from the owner within X hours is cancelled automatically (X in config, default 12 hours), run as a scheduled command.
+
 ## OUT (quoted separately)
 - Online deposit payments
 - SMS reminders

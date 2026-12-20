@@ -27,6 +27,10 @@
                 <x-input id="phone" type="tel" name="phone" value="{{ old('phone') }}" placeholder="0712 345 678" required autocomplete="tel" />
             </x-field>
 
+            <x-field label="Special requests (optional)" for="special_requests" :error="$errors->first('special_requests')" hint="Allergies, a high chair, a birthday. Up to 300 characters.">
+                <textarea id="special_requests" name="special_requests" maxlength="300" rows="3" class="block min-h-24 w-full rounded-field border border-field bg-card px-3 py-3 text-base text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/40">{{ old('special_requests') }}</textarea>
+            </x-field>
+
             <x-button class="w-full">Book my table</x-button>
         </form>
     </main>

@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Owner;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreBookingRequest;
 use App\Models\BlockedDay;
 use App\Models\Booking;
+use App\Services\BookingService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -26,6 +28,23 @@ class DashboardController extends Controller
             : today();
 
         return $this->dayView($day, 'calendar');
+    }
+
+    public function createBooking(BookingService $bookings)
+    {
+        return view('owner.bookings.create', [
+            'day' => $bookings->nextOpenDate(today()),
+            'active' => 'today',
+            'cfg' => config('restaurant'),
+        ]);
+    }
+
+    public function storeBooking(StoreBookingRequest $request, BookingService $bookings)
+    {
+        $bookings->create($request->validated(), 'staff');
+
+        return redirect()->route('owner.today')
+            ->with('success', 'Booking added. It is confirmed.');
     }
 
     public function confirm(Request $request, Booking $booking)
@@ -50,6 +69,27 @@ class DashboardController extends Controller
         return $this->redirectAfter($request, 'Booking cancelled. The tables are free again.');
     }
 
+    public function seat(Request $request, Booking $booking)
+    {
+        return $this->changeStatus($request, $booking, 'confirmed', 'seated', 'Booking marked as seated.');
+    }
+
+    public function complete(Request $request, Booking $booking)
+    {
+        return $this->changeStatus($request, $booking, 'seated', 'completed', 'Booking completed. The table is free again.');
+    }
+
+    public function noShow(Request $request, Booking $booking)
+    {
+        if (! in_array($booking->status, ['pending', 'confirmed'], true)) {
+            return $this->redirectAfter($request, 'Only pending or confirmed bookings can be marked as no-show.', 'error');
+        }
+
+        $booking->update(['status' => 'no_show']);
+
+        return $this->redirectAfter($request, 'Booking marked as no-show. The table is free again.');
+    }
+
     public function deposit(Request $request, Booking $booking)
     {
         if (! $request->user()->isOwner()) {
@@ -69,6 +109,19 @@ class DashboardController extends Controller
         return $this->redirectAfter($request, 'Deposit marked as paid.');
     }
 
+    private function changeStatus(Request $request, Booking $booking, string $from, string $to, string $message)
+    {
+        if ($booking->status !== $from) {
+            $verb = $to === 'seated' ? 'seated' : 'completed';
+
+            return $this->redirectAfter($request, 'Only '.$from.' bookings can be marked as '.$verb.'.', 'error');
+        }
+
+        $booking->update(['status' => $to]);
+
+        return $this->redirectAfter($request, $message);
+    }
+
     private function dayView(Carbon $day, string $active)
     {
         $bookings = Booking::with('tables')
@@ -77,7 +130,7 @@ class DashboardController extends Controller
             ->orderBy('starts_at')
             ->get();
 
-        $activeBookings = $bookings->where('status', '!=', 'cancelled');
+        $activeBookings = $bookings->whereIn('status', Booking::ACTIVE_STATUSES);
 
         $stats = [
             'bookings' => $activeBookings->count(),

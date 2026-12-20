@@ -8,9 +8,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Booking extends Model
 {
+    /** Statuses that still hold a table. The others free it. */
+    public const ACTIVE_STATUSES = ['pending', 'confirmed', 'seated'];
+
     protected $fillable = [
         'starts_at', 'ends_at', 'party_size', 'name', 'phone',
         'status', 'deposit_required', 'deposit_paid', 'cancel_token',
+        'source', 'special_requests',
     ];
 
     protected $casts = [
@@ -18,9 +22,10 @@ class Booking extends Model
         'ends_at' => 'datetime',
         'deposit_required' => 'boolean',
         'deposit_paid' => 'boolean',
-        // Guest details are stored encrypted in the database.
+        // Guest details and notes are stored encrypted in the database.
         'name' => 'encrypted',
         'phone' => 'encrypted',
+        'special_requests' => 'encrypted',
     ];
 
     /**
@@ -49,5 +54,10 @@ class Booking extends Model
     public function tables(): BelongsToMany
     {
         return $this->belongsToMany(DiningTable::class, 'booking_dining_table');
+    }
+
+    public function sourceLabel(): string
+    {
+        return $this->source === 'staff' ? 'Staff' : 'Online';
     }
 }

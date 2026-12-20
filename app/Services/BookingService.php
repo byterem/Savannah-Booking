@@ -56,7 +56,11 @@ class BookingService
         return $from->copy()->startOfDay();
     }
 
-    public function create(array $data): Booking
+    /**
+     * Create a booking. Online bookings follow the auto-confirm rule.
+     * Staff bookings are confirmed straight away, whatever the party size.
+     */
+    public function create(array $data, string $source = 'online'): Booking
     {
         $cfg = config('restaurant');
         $start = Carbon::parse($data['date'].' '.$data['time']);
@@ -76,7 +80,7 @@ class BookingService
             $this->fail('time', 'That time has already passed.');
         }
 
-        return DB::transaction(function () use ($data, $start, $end, $size, $cfg) {
+        return DB::transaction(function () use ($data, $start, $end, $size, $cfg, $source) {
             // One lock per day: two people booking the same day wait for each other,
             // so the free-table check below cannot be fooled by a simultaneous request.
             DB::select('select pg_advisory_xact_lock(?)', [crc32($start->toDateString())]);
@@ -94,7 +98,9 @@ class BookingService
                 'party_size' => $size,
                 'name' => $data['name'],
                 'phone' => $data['phone'],
-                'status' => $size <= $cfg['auto_confirm_up_to'] ? 'confirmed' : 'pending',
+                'special_requests' => $data['special_requests'] ?? null,
+                'status' => $source === 'staff' || $size <= $cfg['auto_confirm_up_to'] ? 'confirmed' : 'pending',
+                'source' => $source === 'staff' ? 'staff' : 'online',
                 'deposit_required' => $size >= $cfg['deposit_from'],
                 'cancel_token' => $token,
             ]);
@@ -110,7 +116,7 @@ class BookingService
     /** A diner can cancel through their link until the free cancel window before the booking. */
     public function canDinerCancel(Booking $booking): bool
     {
-        if ($booking->status === 'cancelled') {
+        if (! in_array($booking->status, ['pending', 'confirmed'], true)) {
             return false;
         }
 
@@ -124,7 +130,7 @@ class BookingService
     {
         $busy = DB::table('booking_dining_table as bt')
             ->join('bookings as b', 'b.id', '=', 'bt.booking_id')
-            ->where('b.status', '!=', 'cancelled')
+            ->whereIn('b.status', Booking::ACTIVE_STATUSES)
             ->where('b.starts_at', '<', $end)
             ->where('b.ends_at', '>', $start)
             ->pluck('bt.dining_table_id');

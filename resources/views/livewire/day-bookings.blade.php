@@ -74,6 +74,9 @@
                     $canConfirm = $booking->status === 'pending';
                     $canCancel = in_array($booking->status, ['pending', 'confirmed'], true);
                     $canDeposit = $booking->deposit_required && ! $booking->deposit_paid && auth()->user()->isOwner();
+                    $canSeat = $statusActions && $booking->status === 'confirmed';
+                    $canComplete = $statusActions && $booking->status === 'seated';
+                    $canNoShow = $statusActions && in_array($booking->status, ['pending', 'confirmed'], true);
                 @endphp
 
                 <div wire:key="booking-{{ $booking->id }}"
@@ -82,6 +85,10 @@
 
                     <span class="[grid-area:name] min-w-0 break-words text-[17px] font-bold">
                         <span class="font-normal text-muted desk:hidden" aria-hidden="true">· </span>{{ $booking->name }}
+                        <span class="mt-0.5 block text-[13px] font-normal text-muted">Source: {{ $booking->sourceLabel() }}</span>
+                        @if ($booking->special_requests)
+                            <span class="mt-0.5 block text-[13px] font-normal text-ink">Requests: {{ $booking->special_requests }}</span>
+                        @endif
                     </span>
 
                     <span class="[grid-area:status] justify-self-end desk:justify-self-start">
@@ -113,6 +120,42 @@
                                     <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
                                 </svg>
                                 Confirm
+                            </x-button>
+                        @endif
+
+                        @if ($canSeat)
+                            @php $target = 'seat('.$booking->id.')'; @endphp
+                            <x-button type="button" wire:click="seat({{ $booking->id }})" wire:loading.attr="disabled" wire:target="{{ $target }}"
+                                class="min-w-0 flex-1 whitespace-nowrap desk:min-h-10 desk:flex-none desk:px-2.5 desk:py-1.5 desk:text-[13px]">
+                                <svg wire:loading wire:target="{{ $target }}" class="mr-1.5 h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" class="opacity-25" />
+                                    <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+                                </svg>
+                                Seated
+                            </x-button>
+                        @endif
+
+                        @if ($canComplete)
+                            @php $target = 'complete('.$booking->id.')'; @endphp
+                            <x-button type="button" wire:click="complete({{ $booking->id }})" wire:loading.attr="disabled" wire:target="{{ $target }}"
+                                class="min-w-0 flex-1 whitespace-nowrap desk:min-h-10 desk:flex-none desk:px-2.5 desk:py-1.5 desk:text-[13px]">
+                                <svg wire:loading wire:target="{{ $target }}" class="mr-1.5 h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" class="opacity-25" />
+                                    <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+                                </svg>
+                                Completed
+                            </x-button>
+                        @endif
+
+                        @if ($canNoShow)
+                            @php $target = 'noShow('.$booking->id.')'; @endphp
+                            <x-button type="button" variant="secondary" wire:click="noShow({{ $booking->id }})" wire:loading.attr="disabled" wire:target="{{ $target }}"
+                                class="min-w-0 flex-1 whitespace-nowrap desk:min-h-10 desk:flex-none desk:px-2.5 desk:py-1.5 desk:text-[13px]">
+                                <svg wire:loading wire:target="{{ $target }}" class="mr-1.5 h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" class="opacity-25" />
+                                    <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
+                                </svg>
+                                No-show
                             </x-button>
                         @endif
 

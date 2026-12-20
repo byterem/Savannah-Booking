@@ -84,6 +84,10 @@ class SendOwnerWhatsAppAlert implements ShouldQueue
             'Status: '.($booking->status === 'pending' ? 'needs approval' : 'confirmed'),
         ];
 
+        if ($booking->special_requests) {
+            $lines[] = 'Requests: '.$booking->special_requests;
+        }
+
         if ($booking->deposit_required) {
             $lines[] = 'Deposit: KES '.number_format(config('restaurant.deposit_amount')).' '.($booking->deposit_paid ? 'paid' : 'needed');
         }

@@ -3,6 +3,9 @@
     $badges = [
         'confirmed' => ['Confirmed', 'bg-brand-soft text-brand'],
         'pending' => ['Needs approval', 'bg-warn-bg text-warn-ink'],
+        'seated' => ['Seated', 'bg-brand text-white'],
+        'completed' => ['Completed', 'bg-neutral-bg text-ink'],
+        'no_show' => ['No-show', 'bg-danger/10 text-danger'],
         'cancelled' => ['Cancelled', 'bg-neutral-bg text-muted'],
     ];
     [$label, $tone] = $badges[$status] ?? $badges['cancelled'];

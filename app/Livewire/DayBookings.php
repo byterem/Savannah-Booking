@@ -13,13 +13,16 @@ class DayBookings extends Component
 
     public bool $showPicker = false;
 
+    public bool $statusActions = false;
+
     public string $emptyMessage = 'No bookings for this day.';
 
-    public function mount(string $date, bool $showPicker = false, string $emptyMessage = 'No bookings for this day.'): void
+    public function mount(string $date, bool $showPicker = false, string $emptyMessage = 'No bookings for this day.', bool $statusActions = false): void
     {
         $this->date = $this->validDate($date) ?? today()->toDateString();
         $this->showPicker = $showPicker;
         $this->emptyMessage = $emptyMessage;
+        $this->statusActions = $statusActions;
     }
 
     public function updatedDate(): void
@@ -51,14 +54,62 @@ class DayBookings extends Component
 
         $booking = Booking::findOrFail($bookingId);
 
-        if ($booking->status === 'cancelled') {
-            $this->toast('This booking is already cancelled.', 'error');
+        if (! in_array($booking->status, ['pending', 'confirmed'], true)) {
+            $this->toast('This booking cannot be cancelled now.', 'error');
 
             return;
         }
 
         $booking->update(['status' => 'cancelled']);
         $this->toast('Booking cancelled. The tables are free again.');
+    }
+
+    public function seat(int $bookingId): void
+    {
+        $this->staffOnly();
+
+        $booking = Booking::findOrFail($bookingId);
+
+        if ($booking->status !== 'confirmed') {
+            $this->toast('Only confirmed bookings can be seated.', 'error');
+
+            return;
+        }
+
+        $booking->update(['status' => 'seated']);
+        $this->toast('Booking marked as seated.');
+    }
+
+    public function complete(int $bookingId): void
+    {
+        $this->staffOnly();
+
+        $booking = Booking::findOrFail($bookingId);
+
+        if ($booking->status !== 'seated') {
+            $this->toast('Only seated bookings can be completed.', 'error');
+
+            return;
+        }
+
+        $booking->update(['status' => 'completed']);
+        $this->toast('Booking completed. The table is free again.');
+    }
+
+    public function noShow(int $bookingId): void
+    {
+        $this->staffOnly();
+
+        $booking = Booking::findOrFail($bookingId);
+
+        if (! in_array($booking->status, ['pending', 'confirmed'], true)) {
+            $this->toast('Only pending or confirmed bookings can be marked as no-show.', 'error');
+
+            return;
+        }
+
+        $booking->update(['status' => 'no_show']);
+        $this->toast('Booking marked as no-show. The table is free again.');
     }
 
     public function deposit(int $bookingId): void
@@ -95,7 +146,7 @@ class DayBookings extends Component
             ->orderBy('starts_at')
             ->get();
 
-        $activeBookings = $bookings->where('status', '!=', 'cancelled');
+        $activeBookings = $bookings->whereIn('status', Booking::ACTIVE_STATUSES);
 
         $stats = [
             'bookings' => $activeBookings->count(),
