@@ -140,7 +140,9 @@ class SpecialRequestsTest extends TestCase
         ])->assertRedirect();
 
         Http::assertSent(function (ClientRequest $request) {
-            return str_contains($request->data()['text']['body'] ?? '', 'Requests: Allergy to nuts');
+            $parameters = $request->data()['template']['components'][0]['parameters'] ?? [];
+
+            return ($parameters[6] ?? null) === ['type' => 'text', 'text' => 'Allergy to nuts'];
         });
     }
 }

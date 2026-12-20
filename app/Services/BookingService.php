@@ -101,6 +101,7 @@ class BookingService
                 'special_requests' => $data['special_requests'] ?? null,
                 'status' => $source === 'staff' || $size <= $cfg['auto_confirm_up_to'] ? 'confirmed' : 'pending',
                 'source' => $source === 'staff' ? 'staff' : 'online',
+                'reminder_consent' => (bool) ($data['reminder_consent'] ?? false),
                 'deposit_required' => $size >= $cfg['deposit_from'],
                 'cancel_token' => $token,
             ]);

@@ -19,6 +19,16 @@ IN:
 3. Notes: an optional "Special requests" field (max 300 characters) on the diner form and the staff form.
 4. Auto-release: a pending booking with no answer from the owner within X hours is cancelled automatically (X in config, default 12 hours), run as a scheduled command.
 
+## Change Request 2 (approved by the owner, price agreed separately)
+
+IN:
+1. Consent checkbox for WhatsApp reminders on the diner form and the staff form. Save it on the booking. Never send a reminder without consent.
+2. WhatsApp reminder about 24 hours before the booking, for confirmed bookings with consent only. Send once, run as a scheduled command every 15 minutes. Skip cancelled, pending, seated, completed and no-show bookings, and bookings made less than 24 hours ahead.
+3. Reminder link to the booking page so the guest can cancel. Use a second token for the reminder, store only its hash, and let the booking page accept either token.
+4. One phone helper that converts Kenyan numbers to the international format WhatsApp needs (254...).
+5. WhatsApp templates for the reminder and the existing owner alert in cloud mode. Template names in .env and config. Keep log mode as the default. Update .env.example and README with how to get the templates approved in Meta Business and the exact template text.
+6. Retry a failed WhatsApp call a few times, then log only the booking id and error type. A failed or slow call must never affect bookings.
+
 ## OUT (quoted separately)
 - Online deposit payments
 - SMS reminders

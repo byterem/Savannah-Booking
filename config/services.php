@@ -35,12 +35,17 @@ return [
         ],
     ],
 
-    // Owner booking alert. Mode "log" writes the message to the log; mode "cloud" calls the WhatsApp Business Cloud API.
+    // WhatsApp messages. Mode "log" writes the message text to the log; mode "cloud" sends approved templates.
     'whatsapp' => [
         'mode' => env('WHATSAPP_MODE', 'log'),
         'token' => env('WHATSAPP_TOKEN'),
         'phone_id' => env('WHATSAPP_PHONE_ID'),
         'owner_number' => env('OWNER_WHATSAPP_NUMBER'),
+        'templates' => [
+            'owner_alert' => env('WHATSAPP_TEMPLATE_OWNER_ALERT', 'booking_alert_owner'),
+            'booking_reminder' => env('WHATSAPP_TEMPLATE_REMINDER', 'booking_reminder_guest'),
+        ],
+        'template_language' => env('WHATSAPP_TEMPLATE_LANGUAGE', 'en_US'),
     ],
 
 ];

@@ -44,10 +44,13 @@ class WhatsAppAlertTest extends TestCase
             'services.whatsapp.token' => 'test-whatsapp-token',
             'services.whatsapp.phone_id' => 'test-phone-id',
             'services.whatsapp.owner_number' => '254700000001',
+            'services.whatsapp.templates.owner_alert' => 'booking_alert_owner',
+            'services.whatsapp.templates.booking_reminder' => 'booking_reminder_guest',
+            'services.whatsapp.template_language' => 'en_US',
         ]);
     }
 
-    public function test_alert_is_sent_to_the_owner_on_a_new_booking(): void
+    public function test_alert_is_sent_to_the_owner_as_a_template_on_a_new_booking(): void
     {
         $this->useCloud();
         Http::fake();
@@ -63,13 +66,53 @@ class WhatsAppAlertTest extends TestCase
                 && $request->hasHeader('Authorization', 'Bearer test-whatsapp-token')
                 && $body['messaging_product'] === 'whatsapp'
                 && $body['to'] === '254700000001'
-                && str_contains($body['text']['body'], $booking->starts_at->format('D j M Y'))
-                && str_contains($body['text']['body'], $booking->starts_at->format('g:i A'))
-                && str_contains($body['text']['body'], '8 people')
-                && str_contains($body['text']['body'], 'Test Diner')
-                && str_contains($body['text']['body'], '0700000000')
-                && str_contains($body['text']['body'], 'needs approval')
-                && str_contains($body['text']['body'], 'Deposit: KES 5,000 needed');
+                && $body['type'] === 'template'
+                && $body['template']['name'] === 'booking_alert_owner'
+                && $body['template']['language'] === ['code' => 'en_US']
+                && $body['template']['components'][0]['type'] === 'body'
+                && $body['template']['components'][0]['parameters'] === [
+                    ['type' => 'text', 'text' => $booking->starts_at->format('D j M Y')],
+                    ['type' => 'text', 'text' => $booking->starts_at->format('g:i A')],
+                    ['type' => 'text', 'text' => '8'],
+                    ['type' => 'text', 'text' => 'Test Diner'],
+                    ['type' => 'text', 'text' => '0700000000'],
+                    ['type' => 'text', 'text' => 'needs approval'],
+                    ['type' => 'text', 'text' => 'None'],
+                    ['type' => 'text', 'text' => 'KES 5,000 needed'],
+                ];
+        });
+    }
+
+    public function test_owner_phone_and_template_name_follow_config(): void
+    {
+        $this->useCloud();
+        config([
+            'services.whatsapp.owner_number' => '0712345678',
+            'services.whatsapp.templates.owner_alert' => 'custom_alert',
+        ]);
+        Http::fake();
+
+        $this->book()->assertRedirect();
+
+        Http::assertSent(function (ClientRequest $request) {
+            $body = $request->data();
+
+            return $body['to'] === '254712345678'
+                && $body['template']['name'] === 'custom_alert';
+        });
+    }
+
+    public function test_alert_includes_special_requests_in_the_template(): void
+    {
+        $this->useCloud();
+        Http::fake();
+
+        $this->book(['special_requests' => 'Allergy to nuts'])->assertRedirect();
+
+        Http::assertSent(function (ClientRequest $request) {
+            $parameters = $request->data()['template']['components'][0]['parameters'] ?? [];
+
+            return ($parameters[6] ?? null) === ['type' => 'text', 'text' => 'Allergy to nuts'];
         });
     }
 
@@ -146,10 +189,11 @@ class WhatsAppAlertTest extends TestCase
         $job->failed(new RuntimeException('WhatsApp is down'));
 
         Log::shouldHaveReceived('error')
-            ->withArgs(function (string $message, array $context = []) {
+            ->withArgs(function (string $message, array $context = []) use ($booking) {
                 $text = $message.' '.json_encode($context);
 
                 return $message === 'WhatsApp owner alert failed'
+                    && $context === ['booking_id' => $booking->id, 'error' => RuntimeException::class]
                     && ! str_contains($text, 'Test Diner')
                     && ! str_contains($text, '0700000000');
             });

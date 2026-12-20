@@ -14,7 +14,7 @@ class Booking extends Model
     protected $fillable = [
         'starts_at', 'ends_at', 'party_size', 'name', 'phone',
         'status', 'deposit_required', 'deposit_paid', 'cancel_token',
-        'source', 'special_requests',
+        'source', 'special_requests', 'reminder_consent', 'reminded_at', 'reminder_token',
     ];
 
     protected $casts = [
@@ -22,6 +22,8 @@ class Booking extends Model
         'ends_at' => 'datetime',
         'deposit_required' => 'boolean',
         'deposit_paid' => 'boolean',
+        'reminder_consent' => 'boolean',
+        'reminded_at' => 'datetime',
         // Guest details and notes are stored encrypted in the database.
         'name' => 'encrypted',
         'phone' => 'encrypted',
@@ -38,9 +40,14 @@ class Booking extends Model
         return hash('sha256', $token);
     }
 
+    /** Find a booking by either its original cancel token or its reminder token. */
     public static function findByCancelToken(string $token): self
     {
-        return static::where('cancel_token', static::hashCancelToken($token))->firstOrFail();
+        $hash = static::hashCancelToken($token);
+
+        return static::where('cancel_token', $hash)
+            ->orWhere('reminder_token', $hash)
+            ->firstOrFail();
     }
 
     /** Only the sha256 hash of the cancel token is stored in the database. */

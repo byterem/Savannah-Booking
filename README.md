@@ -43,7 +43,7 @@ Fill in `.env` before `migrate:fresh --seed`:
 
 For real WhatsApp alerts, run `php artisan queue:work` in a second terminal (see section 13). In the default `log` mode the message is written to `storage/logs/laravel.log`.
 
-Run `php artisan schedule:work` in a third terminal so the auto-release command runs. It cancels pending bookings that got no answer from the owner in time (`restaurant.pending_release_hours`, default 12 hours).
+Run `php artisan schedule:work` in a third terminal so the scheduled commands run. They cancel pending bookings that got no answer from the owner in time (`restaurant.pending_release_hours`, default 12 hours) and send WhatsApp reminders about 24 hours before confirmed bookings with consent.
 
 The look (colours, fonts, spacing) lives in the Tailwind theme in `resources/css/app.css`. Change it there to restyle the whole app. Short animations (page content, rows, toasts and the booking check mark) are in the same file, and they turn off when the device asks for reduced motion.
 
@@ -72,6 +72,9 @@ All values go in `.env` (never commit `.env` or real values). `.env.example` has
 | `WHATSAPP_TOKEN` | WhatsApp access token from Meta. |
 | `WHATSAPP_PHONE_ID` | Phone number ID of the restaurant's WhatsApp number. |
 | `OWNER_WHATSAPP_NUMBER` | Owner's WhatsApp number with country code, e.g. `254712345678`. |
+| `WHATSAPP_TEMPLATE_OWNER_ALERT` | Name of the approved owner alert template (default `booking_alert_owner`). |
+| `WHATSAPP_TEMPLATE_REMINDER` | Name of the approved guest reminder template (default `booking_reminder_guest`). |
+| `WHATSAPP_TEMPLATE_LANGUAGE` | Template language code (default `en_US`). |
 
 `QUEUE_CONNECTION` is not in `.env.example`. It defaults to `database`: queued WhatsApp alerts wait in the `jobs` table until `php artisan queue:work` runs.
 
@@ -120,7 +123,7 @@ Run the tests:
 php artisan test
 ```
 
-Current state: 119 tests, 554 assertions, all pass.
+Current state: 138 tests, 639 assertions, all pass.
 
 Test database setup:
 
@@ -161,6 +164,8 @@ Tag releases `v0.1.0`, `v0.2.0`. Back up the database before each release. Write
 
 When a diner books, a queued job sends the owner a WhatsApp message with the date, time, party size, name, phone, special requests (when given) and whether the booking needs approval or a deposit. The job runs on the queue; run `php artisan queue:work` on the server so alerts are sent.
 
+A second queued job sends the guest a reminder about 24 hours before the booking, only when the booking is confirmed and the guest agreed to a reminder. The reminder includes a link to the booking page so the guest can cancel. The scheduled command `bookings:send-reminders` runs every 15 minutes and sends each booking one reminder. In cloud mode both messages use approved WhatsApp templates (see section 17). In `log` mode the message text is written to `storage/logs/laravel.log`. Failed sends retry 3 times, then log only the booking id and error type.
+
 Keys go in `.env` (never commit them):
 
 - `WHATSAPP_MODE` - `log` (default) writes the message to `storage/logs/laravel.log` and sends nothing. Use `cloud` for real messages.
@@ -184,16 +189,19 @@ app/Http/        controllers for the booking form, staff login and owner pages
                  (Today, Calendar, blocked days, settings), plus StoreBookingRequest
                  (booking form validation)
 app/Http/Middleware/ security headers on every response, and staff session timeout
-app/Jobs/        SendOwnerWhatsAppAlert (queued WhatsApp alert)
+app/Jobs/        SendOwnerWhatsAppAlert (queued WhatsApp alert),
+                 SendBookingReminder (queued WhatsApp reminder to the guest)
 app/Models/      Booking, DiningTable, BlockedDay, OpeningHour, User
+app/Support/     Phone (Kenyan number to 254.. format for WhatsApp)
 app/Livewire/    DayBookings (owner Today/Calendar list and row actions),
                  BookingForm (booking date, party size and live time list)
 app/Services/    BookingService (time slots, table picking, double-booking lock, create)
-app/Console/     Commands/ReleasePendingBookings (auto-release pending bookings)
+app/Console/     Commands/ReleasePendingBookings (auto-release pending bookings),
+                 SendBookingReminders (24-hour guest reminders)
 config/          restaurant.php (hold time, party limits, deposit, free cancel hours,
-                 pending auto-release hours); services.php (WhatsApp keys)
+                 pending auto-release hours); services.php (WhatsApp keys and template names)
 database/        migrations/ (bookings, tables, user roles, blocked days, opening hours,
-                 source and special requests on bookings);
+                 source and special requests on bookings, reminder consent and tokens);
                  seeders/ (DiningTableSeeder: 12 tables / 40 seats;
                  StaffUserSeeder: owner and receptionist logins from .env)
 resources/       css/app.css (Tailwind theme and motion); views/ (booking form, confirmation, login,
@@ -232,9 +240,62 @@ Do these steps before the site takes real bookings:
 4. **Staff passwords:** set strong values for `OWNER_PASSWORD` and `RECEPTION_PASSWORD`. The seeder refuses to run in production with a sample password. Passwords are stored hashed (bcrypt).
 5. **Database:** use a strong database password, take a backup before go-live, then run `php artisan migrate --force`. The migrations encrypt old guest names and phones, and hash old cancel tokens.
 6. **Queue:** set the WhatsApp keys, set `WHATSAPP_MODE=cloud` if real alerts are wanted, and run `php artisan queue:work` under a process manager so alerts are sent.
-7. **Scheduler:** add a cron entry (`* * * * * php artisan schedule:run`) so the pending booking auto-release runs every five minutes. Set `restaurant.pending_release_hours` in `config/restaurant.php` if the owner wants a different limit.
+7. **Scheduler:** add a cron entry (`* * * * * php artisan schedule:run`) so the pending booking auto-release runs every five minutes and the guest reminders run every 15 minutes. Set `restaurant.pending_release_hours` in `config/restaurant.php` if the owner wants a different limit. Create and get the WhatsApp templates approved first (section 17).
 8. **Sessions and limits:** staff sessions end after 2 hours of no activity. Five failed logins lock that email and IP for 5 minutes. The booking form, cancel action and login page have rate limits.
 9. **Cookies:** session cookie is `Secure`, `HttpOnly` and `SameSite=Lax` in production.
 10. **Checks on the live site:** make a test booking, open its link, cancel it, log in as owner and receptionist, and try a wrong cancel link (must show 404).
 11. **Dependencies:** run `composer audit` and `npm audit` and fix anything serious before launch.
 12. **Headers:** confirm these headers on a live page: `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Strict-Transport-Security`.
+
+## 17. WhatsApp message templates
+
+WhatsApp only lets a business start a chat with an approved template. The app sends both the owner alert and the guest reminder as templates in `cloud` mode. In `log` mode (the default) it only writes the message text to the log.
+
+### Create and get the templates approved in Meta Business
+
+1. Log in to Meta Business Suite at business.facebook.com and open **WhatsApp Manager**.
+2. Open **Message templates** and click **Create template**.
+3. Pick category **Utility**, language **English (US)** and the exact name below.
+4. Paste the body text below. Keep each `{{n}}` as shown, in the same order.
+5. Add a sample value for each placeholder (Meta asks for these). Use fake data, for example a name, date, time, party size and link.
+6. Submit the template and wait for approval (usually minutes to 24 hours).
+7. Repeat for the second template. If Meta rejects a template, fix the text or sample values and submit again.
+8. Put the approved names and language in `.env`:
+   `WHATSAPP_TEMPLATE_OWNER_ALERT=booking_alert_owner`, `WHATSAPP_TEMPLATE_REMINDER=booking_reminder_guest`, `WHATSAPP_TEMPLATE_LANGUAGE=en_US`. Set `WHATSAPP_MODE=cloud` and run `php artisan queue:work`.
+
+### Template 1: owner alert
+
+- Name: `booking_alert_owner`
+- Category: Utility
+- Language: English (US) (`en_US`)
+
+```
+New booking
+Date: {{1}}
+Time: {{2}}
+Party: {{3}} people
+Name: {{4}}
+Phone: {{5}}
+Status: {{6}}
+Requests: {{7}}
+Deposit: {{8}}
+Thank you.
+```
+
+Placeholders: `{{1}}` date (e.g. Tue 5 Jan 2027), `{{2}}` time (e.g. 1:00 PM), `{{3}}` party size (e.g. 8), `{{4}}` guest name, `{{5}}` phone, `{{6}}` status (needs approval or confirmed), `{{7}}` special requests or None, `{{8}}` deposit (e.g. KES 5,000 needed, paid, or not needed).
+
+### Template 2: guest reminder
+
+- Name: `booking_reminder_guest`
+- Category: Utility
+- Language: English (US) (`en_US`)
+
+```
+Hello {{1}}, this is a reminder of your booking at Savannah Grill on {{2}} at {{3}} for {{4}} people.
+View or cancel your booking: {{5}}
+See you soon.
+```
+
+Placeholders: `{{1}}` guest name, `{{2}}` date, `{{3}}` time, `{{4}}` party size, `{{5}}` link to the booking page (the guest can cancel from there).
+
+Messages are sent to numbers in the `254...` format. The phone helper in `app/Support/Phone.php` converts `07..`, `01..` and `+254..` numbers to that format.

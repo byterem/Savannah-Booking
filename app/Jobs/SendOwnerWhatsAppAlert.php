@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\Booking;
+use App\Support\Phone;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Http;
@@ -56,9 +57,19 @@ class SendOwnerWhatsAppAlert implements ShouldQueue
             ->asJson()
             ->post("https://graph.facebook.com/v21.0/{$config['phone_id']}/messages", [
                 'messaging_product' => 'whatsapp',
-                'to' => $config['owner_number'],
-                'type' => 'text',
-                'text' => ['body' => $this->message($booking)],
+                'to' => Phone::whatsapp((string) $config['owner_number']),
+                'type' => 'template',
+                'template' => [
+                    'name' => $config['templates']['owner_alert'] ?? 'booking_alert_owner',
+                    'language' => ['code' => $config['template_language'] ?? 'en_US'],
+                    'components' => [[
+                        'type' => 'body',
+                        'parameters' => array_map(
+                            fn (string $value) => ['type' => 'text', 'text' => $value],
+                            $this->parameters($booking),
+                        ),
+                    ]],
+                ],
             ])
             ->throw();
     }
@@ -93,5 +104,25 @@ class SendOwnerWhatsAppAlert implements ShouldQueue
         }
 
         return implode("\n", $lines);
+    }
+
+    /** Template body values, in the same order as README section 17. */
+    private function parameters(Booking $booking): array
+    {
+        $deposit = 'not needed';
+        if ($booking->deposit_required) {
+            $deposit = 'KES '.number_format(config('restaurant.deposit_amount')).' '.($booking->deposit_paid ? 'paid' : 'needed');
+        }
+
+        return [
+            $booking->starts_at->format('D j M Y'),
+            $booking->starts_at->format('g:i A'),
+            (string) $booking->party_size,
+            $booking->name,
+            $booking->phone,
+            $booking->status === 'pending' ? 'needs approval' : 'confirmed',
+            $booking->special_requests ?: 'None',
+            $deposit,
+        ];
     }
 }

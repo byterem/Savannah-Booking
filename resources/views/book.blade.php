@@ -31,6 +31,12 @@
                 <textarea id="special_requests" name="special_requests" maxlength="300" rows="3" class="block min-h-24 w-full rounded-field border border-field bg-card px-3 py-3 text-base text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/40">{{ old('special_requests') }}</textarea>
             </x-field>
 
+            <label for="reminder_consent" class="flex cursor-pointer items-start gap-3 text-[15px] text-ink">
+                <input type="hidden" name="reminder_consent" value="0">
+                <input id="reminder_consent" type="checkbox" name="reminder_consent" value="1" class="mt-0.5 h-5 w-5 shrink-0 accent-brand" @checked(old('reminder_consent'))>
+                <span>Send me a WhatsApp reminder</span>
+            </label>
+
             <x-button class="w-full">Book my table</x-button>
         </form>
     </main>
