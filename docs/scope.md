@@ -29,6 +29,17 @@ IN:
 5. WhatsApp templates for the reminder and the existing owner alert in cloud mode. Template names in .env and config. Keep log mode as the default. Update .env.example and README with how to get the templates approved in Meta Business and the exact template text.
 6. Retry a failed WhatsApp call a few times, then log only the booking id and error type. A failed or slow call must never affect bookings.
 
+## Change Request 3 (approved by the owner, price agreed separately)
+
+IN:
+1. An owner-only "Reports" page with a date range (default: last 30 days, plus quick buttons for this week, this month, and last month), grouped in Africa/Nairobi time.
+2. Key numbers with plain-words labels and previous-period percentage comparison: total bookings, total guests, average party size, no-show rate, cancellation rate, online vs staff share, deposits due vs paid, and average days booked ahead.
+3. Server-rendered HTML/CSS or inline SVG charts (no chart library) with text tables/labels for screen readers and phones: bookings per day, bookings by weekday, bookings by hour, and status split.
+4. Busy-times heat map (weekday by hour, darker means busier).
+5. Downloads: (a) streamed bookings CSV for the date range (date, time, party size, status, source, deposit status, tables, created date) with an opt-in checkbox to include guest name and phone (unticked by default), formula-injection guard, audit log without personal data, and `Cache-Control: no-store`; (b) a printable summary report page using browser Print -> Save as PDF (no PDF library).
+6. Efficient database queries using only unencrypted columns, with reversible indexes only if needed.
+7. Same Tailwind and Livewire look, phone first, two-column desktop layout, and an empty state when there is no data.
+
 ## OUT (quoted separately)
 - Online deposit payments
 - SMS reminders

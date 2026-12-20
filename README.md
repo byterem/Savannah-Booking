@@ -82,8 +82,8 @@ There is no public sign-up. The logins come from `.env` through `StaffUserSeeder
 
 | Role | What they can do |
 |---|---|
-| Owner | Today and Calendar; add a booking by hand; confirm and cancel bookings; mark a booking as Seated, Completed or No-show; mark a deposit as paid; block and unblock days; edit opening hours and tables in Settings. |
-| Receptionist | Today and Calendar; add a booking by hand; confirm and cancel bookings; mark a booking as Seated, Completed or No-show. Cannot open Settings, mark a deposit, or block days (the server refuses with 403). |
+| Owner | Today and Calendar; add a booking by hand; confirm and cancel bookings; mark a booking as Seated, Completed or No-show; mark a deposit as paid; block and unblock days; view Reports, download CSV and print summary report; edit opening hours and tables in Settings. |
+| Receptionist | Today and Calendar; add a booking by hand; confirm and cancel bookings; mark a booking as Seated, Completed or No-show. Cannot open Reports or Settings, mark a deposit, or block days (the server refuses with 403). |
 
 ## 5. Branching rules
 
@@ -123,7 +123,7 @@ Run the tests:
 php artisan test
 ```
 
-Current state: 138 tests, 639 assertions, all pass.
+Current state: 147 tests, 700 assertions, all pass.
 
 Test database setup:
 
@@ -186,7 +186,7 @@ How the client gets a WhatsApp Business account:
 docs/            scope.md (approved IN / OUT list)
 docs/designs/    approved mockups (phone and desktop screens, plus a zip of all)
 app/Http/        controllers for the booking form, staff login and owner pages
-                 (Today, Calendar, blocked days, settings), plus StoreBookingRequest
+                 (Today, Calendar, Reports, blocked days, settings), plus StoreBookingRequest
                  (booking form validation)
 app/Http/Middleware/ security headers on every response, and staff session timeout
 app/Jobs/        SendOwnerWhatsAppAlert (queued WhatsApp alert),
@@ -195,7 +195,8 @@ app/Models/      Booking, DiningTable, BlockedDay, OpeningHour, User
 app/Support/     Phone (Kenyan number to 254.. format for WhatsApp)
 app/Livewire/    DayBookings (owner Today/Calendar list and row actions),
                  BookingForm (booking date, party size and live time list)
-app/Services/    BookingService (time slots, table picking, double-booking lock, create)
+app/Services/    BookingService (time slots, table picking, double-booking lock, create),
+                 ReportService (owner analytics, heat map, CSV formula-injection guard)
 app/Console/     Commands/ReleasePendingBookings (auto-release pending bookings),
                  SendBookingReminders (24-hour guest reminders)
 config/          restaurant.php (hold time, party limits, deposit, free cancel hours,
@@ -222,6 +223,7 @@ What the client can do now:
 - **Big groups.** Up to 12 people can book. The app joins tables together for them. Groups of 8 or more need a KES 5,000 deposit, paid by M-Pesa outside the app.
 - **No double bookings.** A table is held for 90 minutes. Two people cannot take the same table at the same time, even if they book at the same second.
 - **Owner dashboard.** Staff log in and see Today and Calendar with bookings, guest counts, tables in use and bookings to confirm. They can confirm or cancel bookings.
+- **Reports (owner only).** Date-range analytics in Africa/Nairobi time with previous-period comparisons, HTML/CSS charts (daily, weekday, hour, status split), busy-times heat map, streamed CSV export (with opt-in guest name and phone checkbox, formula-injection guard, and audit log without personal data), and a printable summary report. To save as PDF, click **Print / Save as PDF** on the Reports page, press **Print**, and choose **Save as PDF** as the destination in your browser.
 - **Deposits.** Only the owner can mark a deposit as paid. The receptionist cannot.
 - **Cancel link.** A diner can cancel from their booking page up to 3 hours before. Later than that, the page asks them to call.
 - **Blocked days.** The owner can block a date, for example for a private event. The booking form refuses that date. If bookings already exist on that date, the owner sees a warning and nothing is cancelled.

@@ -19,6 +19,7 @@
             <x-nav-link variant="side" :href="route('owner.today')" :active="$active === 'today'">Today</x-nav-link>
             <x-nav-link variant="side" :href="route('owner.calendar')" :active="$active === 'calendar'">Calendar</x-nav-link>
             @if (auth()->user()->isOwner())
+                <x-nav-link variant="side" :href="route('owner.reports')" :active="$active === 'reports'">Reports</x-nav-link>
                 <x-nav-link variant="side" :href="route('owner.settings')" :active="$active === 'settings'">Settings</x-nav-link>
             @endif
         </nav>
@@ -58,6 +59,7 @@
     <x-nav-link :href="route('owner.today')" :active="$active === 'today'">Today</x-nav-link>
     <x-nav-link :href="route('owner.calendar')" :active="$active === 'calendar'">Calendar</x-nav-link>
     @if (auth()->user()->isOwner())
+        <x-nav-link :href="route('owner.reports')" :active="$active === 'reports'">Reports</x-nav-link>
         <x-nav-link :href="route('owner.settings')" :active="$active === 'settings'">Settings</x-nav-link>
     @endif
 </nav>
