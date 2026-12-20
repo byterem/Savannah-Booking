@@ -20,7 +20,7 @@
                     @foreach ($weekStrip as $item)
                         @php($isSelected = $item['date']->isSameDay($day))
                         <a href="{{ route('owner.calendar', ['date' => $item['date']->toDateString()]) }}"
-                            class="flex flex-col rounded-field border px-3 py-2 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 {{ $isSelected ? 'border-brand bg-brand-soft text-brand' : 'border-line bg-cream/50 text-ink hover:border-brand/40 hover:bg-cream' }}">
+                            class="flex flex-col rounded-field border px-3 py-2 text-left transition-all duration-150 ease-out active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50 {{ $isSelected ? 'border-brand bg-brand-soft text-brand shadow-sm' : 'border-line bg-cream/50 text-ink hover:-translate-y-0.5 hover:border-brand/40 hover:bg-cream' }}">
                             <span class="text-xs font-semibold uppercase tracking-wide {{ $isSelected ? 'text-brand' : 'text-muted' }}">{{ $item['date']->format('D') }}</span>
                             <span class="text-sm font-bold">{{ $item['date']->format('j M') }}</span>
                             <span class="mt-0.5 text-xs {{ $isSelected ? 'text-brand' : 'text-muted' }}">

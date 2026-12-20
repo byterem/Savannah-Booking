@@ -87,20 +87,88 @@
 }
 
 .anim-page {
-    animation: fade-slide-in 220ms ease-out both;
+    animation: fade-slide-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-card {
+    animation: fade-slide-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-row {
-    animation: fade-slide-in 180ms ease-out both;
+    animation: fade-slide-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-toast {
-    animation: fade-slide-in 180ms ease-out both;
+    animation: fade-slide-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-toast-out {
     animation: fade-slide-out 180ms ease-in forwards;
 }
+
+@keyframes bar-grow-x {
+    from {
+        transform: scaleX(0);
+    }
+    to {
+        transform: scaleX(1);
+    }
+}
+
+@keyframes bar-grow-y {
+    from {
+        transform: scaleY(0);
+    }
+    to {
+        transform: scaleY(1);
+    }
+}
+
+.anim-bar {
+    transform-origin: left center;
+    animation: bar-grow-x 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-bar-y {
+    transform-origin: bottom center;
+    animation: bar-grow-y 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.interactive-card {
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 180ms ease,
+        box-shadow 180ms ease;
+}
+
+.interactive-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--color-field);
+    box-shadow: 0 6px 18px -8px rgb(30 74 58 / 0.16);
+}
+
+.interactive-card:active {
+    transform: translateY(0) scale(0.99);
+}
+
+.heat-cell {
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+}
+
+.heat-cell:hover {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 2px rgb(30 74 58 / 0.35);
+    position: relative;
+    z-index: 1;
+}
+
+.anim-stagger > *:nth-child(1) { animation-delay: 20ms; }
+.anim-stagger > *:nth-child(2) { animation-delay: 50ms; }
+.anim-stagger > *:nth-child(3) { animation-delay: 80ms; }
+.anim-stagger > *:nth-child(4) { animation-delay: 110ms; }
+.anim-stagger > *:nth-child(5) { animation-delay: 140ms; }
+.anim-stagger > *:nth-child(6) { animation-delay: 170ms; }
+.anim-stagger > *:nth-child(7) { animation-delay: 200ms; }
+.anim-stagger > *:nth-child(8) { animation-delay: 230ms; }
 
 .check-circle {
     animation: check-pop 200ms ease-out both;

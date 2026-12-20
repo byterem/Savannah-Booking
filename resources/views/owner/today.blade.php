@@ -20,7 +20,7 @@
                 @foreach ($comingUp as $upcoming)
                     <li>
                         <a href="{{ route('owner.calendar', ['date' => $upcoming['date']->toDateString()]) }}"
-                            class="flex items-center justify-between gap-3 rounded-field px-1 py-2.5 transition-colors hover:bg-cream focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50">
+                            class="flex items-center justify-between gap-3 rounded-field px-1 py-2.5 transition-all duration-150 ease-out hover:translate-x-0.5 hover:bg-cream active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/50">
                             <span class="min-w-0">
                                 <span class="block text-sm font-semibold text-ink">{{ $upcoming['date']->format('D j M') }}</span>
                                 <span class="block text-xs text-muted">

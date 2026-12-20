@@ -80,8 +80,8 @@
         </div>
     @else
         {{-- Key numbers --}}
-        <section aria-label="Key numbers" class="mb-6 grid grid-cols-2 gap-3 desk:grid-cols-4 desk:gap-4">
-            <div class="rounded-card border border-line bg-card p-4">
+        <section aria-label="Key numbers" class="anim-stagger mb-6 grid grid-cols-2 gap-3 desk:grid-cols-4 desk:gap-4">
+            <div class="anim-card interactive-card rounded-card border border-line bg-card p-4">
                 <span class="block text-xs text-muted">Total bookings</span>
                 <b class="mt-1 block font-serif text-2xl desk:text-3xl">{{ number_format($curr['total_bookings']) }}</b>
                 <span class="mt-1 block text-xs {{ $deltaClass($changes['total_bookings']) }}">{{ $formatDelta($changes['total_bookings']) }}</span>
@@ -136,7 +136,7 @@
                     @foreach ($report['per_day'] as $item)
                         @php($pct = $item['count'] > 0 ? max(8, round(($item['count'] / $maxPerDay) * 100)) : 2)
                         <div class="flex min-w-[14px] flex-1 flex-col items-center justify-end gap-1">
-                            <div class="w-full rounded-t {{ $item['count'] > 0 ? 'bg-brand' : 'bg-line' }}" style="height: {{ $pct }}%" title="{{ $item['label'] }}: {{ $item['count'] }}"></div>
+                            <div class="anim-bar-y w-full rounded-t transition-opacity hover:opacity-80 {{ $item['count'] > 0 ? 'bg-brand' : 'bg-line' }}" style="height: {{ $pct }}%" title="{{ $item['label'] }}: {{ $item['count'] }}"></div>
                         </div>
                     @endforeach
                 </div>
@@ -166,7 +166,7 @@
                                 <span class="text-muted">{{ $item['count'] }} ({{ number_format($item['share'], 1) }}%)</span>
                             </div>
                             <div class="mt-1 h-2.5 w-full overflow-hidden rounded-pill bg-cream">
-                                <div class="h-full rounded-pill bg-brand" style="width: {{ $item['share'] }}%"></div>
+                                <div class="anim-bar h-full rounded-pill bg-brand" style="width: {{ $item['share'] }}%"></div>
                             </div>
                         </li>
                     @endforeach
@@ -183,7 +183,7 @@
                         <li class="grid grid-cols-[44px_minmax(0,1fr)_36px] items-center gap-2 text-sm">
                             <span class="font-semibold text-ink">{{ $item['label'] }}</span>
                             <div class="h-3 overflow-hidden rounded-pill bg-cream">
-                                <div class="h-full rounded-pill bg-brand" style="width: {{ $pct }}%"></div>
+                                <div class="anim-bar h-full rounded-pill bg-brand" style="width: {{ $pct }}%"></div>
                             </div>
                             <span class="text-right text-muted">{{ $item['count'] }}</span>
                         </li>
@@ -201,7 +201,7 @@
                         <li class="grid grid-cols-[52px_minmax(0,1fr)_36px] items-center gap-2 text-sm">
                             <span class="font-semibold text-ink">{{ $item['label'] }}</span>
                             <div class="h-2.5 overflow-hidden rounded-pill bg-cream">
-                                <div class="h-full rounded-pill bg-brand" style="width: {{ $pct }}%"></div>
+                                <div class="anim-bar h-full rounded-pill bg-brand" style="width: {{ $pct }}%"></div>
                             </div>
                             <span class="text-right text-muted">{{ $item['count'] }}</span>
                         </li>
@@ -229,7 +229,7 @@
                             <tr>
                                 <th class="px-1 py-1 text-left font-semibold text-ink">{{ $row['label'] }}</th>
                                 @foreach ($row['cells'] as $cell)
-                                    <td class="rounded px-1.5 py-2 font-medium {{ $heatClass[$cell['level']] }}" title="{{ $row['label'] }} {{ sprintf('%02d:00', $cell['hour']) }}: {{ $cell['count'] }} bookings">
+                                    <td class="heat-cell rounded px-1.5 py-2 font-medium {{ $heatClass[$cell['level']] }}" title="{{ $row['label'] }} {{ sprintf('%02d:00', $cell['hour']) }}: {{ $cell['count'] }} bookings">
                                         {{ $cell['count'] > 0 ? $cell['count'] : '·' }}
                                     </td>
                                 @endforeach
