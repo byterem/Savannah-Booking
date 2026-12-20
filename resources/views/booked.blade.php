@@ -35,7 +35,7 @@
             @if ($booking->status === 'cancelled')
                 <p class="mt-5 rounded-xl bg-neutral-bg px-3.5 py-3 text-[15px] text-muted">This booking is cancelled.</p>
             @elseif ($canCancel)
-                <form method="POST" action="{{ route('booking.cancel', $booking->cancel_token) }}" class="mt-5">
+                <form method="POST" action="{{ route('booking.cancel', $token) }}" class="mt-5">
                     @csrf
                     <x-button variant="secondary" class="w-full">Cancel booking</x-button>
                 </form>

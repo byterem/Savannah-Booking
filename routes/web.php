@@ -12,7 +12,7 @@ Route::post('/book', [BookingController::class, 'store'])->middleware('throttle:
 Route::get('/booking/{token}', [BookingController::class, 'show'])->name('booking.show');
 Route::post('/booking/{token}/cancel', [BookingController::class, 'cancel'])->middleware('throttle:10,1')->name('booking.cancel');
 
-Route::get('/login', [LoginController::class, 'show'])->name('login');
+Route::get('/login', [LoginController::class, 'show'])->middleware('throttle:10,1')->name('login');
 Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:10,1')->name('login.store');
 Route::post('/logout', [LoginController::class, 'logout'])->middleware('auth')->name('logout');
 

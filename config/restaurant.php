@@ -10,4 +10,6 @@ return [
     'deposit_amount' => 5000,
     // A diner can cancel through their link until this many hours before the booking time.
     'free_cancel_hours' => 3,
+    // Staff are logged out after this many minutes without activity.
+    'staff_session_timeout_minutes' => 120,
 ];

@@ -38,6 +38,7 @@ class BookingService
             $slots[] = $slot->format('H:i');
             $slot->addMinutes($cfg['slot_step_minutes']);
         }
+
         return $slots;
     }
 
@@ -58,7 +59,7 @@ class BookingService
     public function create(array $data): Booking
     {
         $cfg = config('restaurant');
-        $start = Carbon::parse($data['date'] . ' ' . $data['time']);
+        $start = Carbon::parse($data['date'].' '.$data['time']);
         $end = $start->copy()->addMinutes($cfg['hold_minutes']);
         $size = (int) $data['party_size'];
 
@@ -85,6 +86,8 @@ class BookingService
                 $this->fail('time', 'Sorry, no table is free at that time. Please try another time.');
             }
 
+            $token = Str::random(40);
+
             $booking = Booking::create([
                 'starts_at' => $start,
                 'ends_at' => $end,
@@ -93,9 +96,12 @@ class BookingService
                 'phone' => $data['phone'],
                 'status' => $size <= $cfg['auto_confirm_up_to'] ? 'confirmed' : 'pending',
                 'deposit_required' => $size >= $cfg['deposit_from'],
-                'cancel_token' => Str::random(40),
+                'cancel_token' => $token,
             ]);
             $booking->tables()->attach($tables->pluck('id'));
+
+            // Only the hash is saved. The raw token goes back to the diner in the link.
+            $booking->plainCancelToken = $token;
 
             return $booking;
         });
@@ -141,6 +147,7 @@ class BookingService
                 return $picked;
             }
         }
+
         return null;
     }
 

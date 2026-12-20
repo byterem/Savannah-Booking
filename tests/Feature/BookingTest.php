@@ -7,6 +7,7 @@ use App\Models\DiningTable;
 use Carbon\Carbon;
 use Database\Seeders\DiningTableSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Tests\TestCase;
 
 class BookingTest extends TestCase
@@ -17,7 +18,7 @@ class BookingTest extends TestCase
     {
         parent::setUp();
         // Tests send more than 10 requests from one IP, which hits the route throttle.
-        $this->withoutMiddleware(\Illuminate\Routing\Middleware\ThrottleRequests::class);
+        $this->withoutMiddleware(ThrottleRequests::class);
         $this->seed(DiningTableSeeder::class); // 12 tables, 40 seats
     }
 

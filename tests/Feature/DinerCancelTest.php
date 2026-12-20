@@ -9,6 +9,7 @@ use Carbon\Carbon;
 use Database\Seeders\DiningTableSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class DinerCancelTest extends TestCase
@@ -39,10 +40,29 @@ class DinerCancelTest extends TestCase
         Carbon::setTestNow('2027-01-05 11:00:00');
         $booking = $this->bookAt15();
 
-        $this->get('/booking/'.$booking->cancel_token)
+        $this->get('/booking/'.$booking->plainCancelToken)
             ->assertOk()
             ->assertSee('Cancel booking')
             ->assertDontSee('Please call us to change this booking.');
+    }
+
+    public function test_only_the_hash_of_the_cancel_token_is_stored(): void
+    {
+        Carbon::setTestNow('2027-01-05 11:00:00');
+        $booking = $this->bookAt15();
+        $raw = $booking->plainCancelToken;
+
+        $stored = DB::table('bookings')->where('id', $booking->id)->value('cancel_token');
+
+        $this->assertSame(40, strlen($raw));
+        $this->assertSame(64, strlen($stored));
+        $this->assertSame(hash('sha256', $raw), $stored);
+        $this->assertNotSame($raw, $stored);
+        $this->assertStringNotContainsString($raw, $stored);
+
+        // The raw token in the link works. The stored hash is not itself a valid link.
+        $this->get('/booking/'.$raw)->assertOk();
+        $this->get('/booking/'.$stored)->assertNotFound();
     }
 
     public function test_diner_can_cancel_four_hours_before_and_tables_are_freed(): void
@@ -51,20 +71,22 @@ class DinerCancelTest extends TestCase
         $service = app(BookingService::class);
 
         // Fill all 12 tables at 15:00.
+        $first = null;
         foreach (DiningTable::all() as $i => $table) {
-            $service->create([
+            $booking = $service->create([
                 'date' => '2027-01-05',
                 'time' => '15:00',
                 'party_size' => $table->seats,
                 'name' => "Test Guest $i",
                 'phone' => '0700000000',
             ]);
+            $first ??= $booking;
         }
 
-        $first = Booking::orderBy('id')->firstOrFail();
+        $raw = $first->plainCancelToken;
 
-        $this->post('/booking/'.$first->cancel_token.'/cancel')
-            ->assertRedirect('/booking/'.$first->cancel_token)
+        $this->post('/booking/'.$raw.'/cancel')
+            ->assertRedirect('/booking/'.$raw)
             ->assertSessionHas('status');
 
         $this->assertSame('cancelled', $first->fresh()->status);
@@ -85,16 +107,17 @@ class DinerCancelTest extends TestCase
     {
         Carbon::setTestNow('2027-01-05 11:00:00');
         $booking = $this->bookAt15();
+        $raw = $booking->plainCancelToken;
 
         Carbon::setTestNow('2027-01-05 13:00:00');
 
-        $this->get('/booking/'.$booking->cancel_token)
+        $this->get('/booking/'.$raw)
             ->assertOk()
             ->assertDontSee('Cancel booking')
             ->assertSee('Please call us to change this booking.');
 
-        $this->post('/booking/'.$booking->cancel_token.'/cancel')
-            ->assertRedirect('/booking/'.$booking->cancel_token)
+        $this->post('/booking/'.$raw.'/cancel')
+            ->assertRedirect('/booking/'.$raw)
             ->assertSessionHas('error', 'Please call us to change this booking.');
 
         $this->assertSame('confirmed', $booking->fresh()->status);
@@ -104,11 +127,12 @@ class DinerCancelTest extends TestCase
     {
         Carbon::setTestNow('2027-01-05 11:00:00');
         $booking = $this->bookAt15();
+        $raw = $booking->plainCancelToken;
 
         config(['restaurant.free_cancel_hours' => 5]);
         Carbon::setTestNow('2027-01-05 11:30:00'); // 3.5 hours before
 
-        $this->post('/booking/'.$booking->cancel_token.'/cancel')
+        $this->post('/booking/'.$raw.'/cancel')
             ->assertSessionHas('error');
 
         $this->assertSame('confirmed', $booking->fresh()->status);
@@ -118,15 +142,16 @@ class DinerCancelTest extends TestCase
     {
         Carbon::setTestNow('2027-01-05 11:00:00');
         $booking = $this->bookAt15();
+        $raw = $booking->plainCancelToken;
 
-        $this->post('/booking/'.$booking->cancel_token.'/cancel')->assertRedirect();
-        $this->post('/booking/'.$booking->cancel_token.'/cancel')
-            ->assertRedirect('/booking/'.$booking->cancel_token)
+        $this->post('/booking/'.$raw.'/cancel')->assertRedirect();
+        $this->post('/booking/'.$raw.'/cancel')
+            ->assertRedirect('/booking/'.$raw)
             ->assertSessionHas('status', 'This booking is already cancelled.');
 
         $this->assertSame('cancelled', $booking->fresh()->status);
 
-        $this->get('/booking/'.$booking->cancel_token)
+        $this->get('/booking/'.$raw)
             ->assertOk()
             ->assertSee('This booking is cancelled.')
             ->assertDontSee('Cancel booking');

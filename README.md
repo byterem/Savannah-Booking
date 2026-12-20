@@ -55,7 +55,7 @@ All values go in `.env` (never commit `.env` or real values). `.env.example` has
 |---|---|
 | `APP_NAME` | Name the app shows. |
 | `APP_ENV` | `local` on your computer, `production` on the server. |
-| `APP_KEY` | App encryption key. Create it with `php artisan key:generate`. |
+| `APP_KEY` | App encryption key. Create it with `php artisan key:generate`. **Back it up in a safe place.** Losing `APP_KEY` means losing the guest names and phone numbers in the database, because they are encrypted with it. |
 | `APP_DEBUG` | `true` shows error details. Must be `false` on the server. |
 | `APP_TIMEZONE` | `Africa/Nairobi`, so booking times are Kenyan time. |
 | `DB_CONNECTION` | `pgsql` (PostgreSQL). |
@@ -116,7 +116,7 @@ Run the tests:
 php artisan test
 ```
 
-Current state: 61 tests, 247 assertions, all pass.
+Current state: 80 tests, 392 assertions, all pass.
 
 Test database setup:
 
@@ -126,7 +126,7 @@ Test database setup:
 - Tests use `RefreshDatabase`, so the test database is wiped and rebuilt on each run.
 - `phpunit.xml` sets `QUEUE_CONNECTION=sync`, so the WhatsApp alert job runs at once in tests. Tests fake the WhatsApp call with `Http::fake()` and never call Meta.
 
-Code style: `./vendor/bin/pint --test` checks the style. It still reports 4 old issues (in `BookingController`, `StoreBookingRequest`, `BookingService` and `BookingTest`). Run `./vendor/bin/pint` on those files to fix them.
+Code style: `./vendor/bin/pint --test` checks the style. It should report no issues. Run `./vendor/bin/pint` to fix style problems.
 
 ## 10. Definition of done
 
@@ -179,6 +179,7 @@ docs/designs/    approved mockups (phone and desktop screens, plus a zip of all)
 app/Http/        controllers for the booking form, staff login and owner pages
                  (Today, Calendar, blocked days, settings), plus StoreBookingRequest
                  (booking form validation)
+app/Http/Middleware/ security headers on every response, and staff session timeout
 app/Jobs/        SendOwnerWhatsAppAlert (queued WhatsApp alert)
 app/Models/      Booking, DiningTable, BlockedDay, OpeningHour, User
 app/Services/    BookingService (time slots, table picking, double-booking lock, create)
@@ -191,7 +192,8 @@ resources/       css/app.css (Tailwind theme); views/ (booking form, confirmatio
                  owner Today, Calendar and Settings, components, layouts); js/app.js (empty)
 routes/          web.php (diner and owner routes)
 tests/           Feature/ tests (booking, diner cancel, blocked days, owner auth,
-                 owner dashboard, settings, WhatsApp alert)
+                 owner dashboard, settings, WhatsApp alert, security and staff login
+                 security)
 ```
 
 ## 15. Release notes: v0.1.0
@@ -210,3 +212,19 @@ What the client can do now:
 - **WhatsApp alert.** On each new booking the owner gets a WhatsApp message with the details. If WhatsApp is slow or down, the booking still works. The alert tries 3 times, then logs the failure without the diner's name or phone.
 
 Not in this release (quoted separately): online deposit payments, SMS reminders, reports, more than one branch, menu ordering.
+
+## 16. Go-live checklist
+
+Do these steps before the site takes real bookings:
+
+1. **Environment:** set `APP_ENV=production` and `APP_DEBUG=false` in `.env`. In production the app also hides error details, forces HTTPS and marks the session cookie as secure.
+2. **APP_KEY:** create it with `php artisan key:generate`, then copy it to a safe place (for example a password manager). Back it up again with every database backup. Without this key the encrypted guest names and phone numbers cannot be read.
+3. **HTTPS:** install a valid HTTPS certificate on the server. The app sends HSTS only in production. Check that `http://` goes to `https://`.
+4. **Staff passwords:** set strong values for `OWNER_PASSWORD` and `RECEPTION_PASSWORD`. The seeder refuses to run in production with a sample password. Passwords are stored hashed (bcrypt).
+5. **Database:** use a strong database password, take a backup before go-live, then run `php artisan migrate --force`. The migrations encrypt old guest names and phones, and hash old cancel tokens.
+6. **Queue:** set the WhatsApp keys, set `WHATSAPP_MODE=cloud` if real alerts are wanted, and run `php artisan queue:work` under a process manager so alerts are sent.
+7. **Sessions and limits:** staff sessions end after 2 hours of no activity. Five failed logins lock that email and IP for 5 minutes. The booking form, cancel action and login page have rate limits.
+8. **Cookies:** session cookie is `Secure`, `HttpOnly` and `SameSite=Lax` in production.
+9. **Checks on the live site:** make a test booking, open its link, cancel it, log in as owner and receptionist, and try a wrong cancel link (must show 404).
+10. **Dependencies:** run `composer audit` and `npm audit` and fix anything serious before launch.
+11. **Headers:** confirm these headers on a live page: `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Strict-Transport-Security`.

@@ -82,7 +82,13 @@ class WhatsAppAlertTest extends TestCase
 
         $this->assertSame(1, Booking::count());
         $booking = Booking::firstOrFail();
-        $response->assertRedirect(route('booking.show', $booking->cancel_token));
+        $response->assertRedirect();
+
+        // The link to the diner holds the raw token. The database holds only its hash.
+        $raw = basename(parse_url($response->headers->get('Location'), PHP_URL_PATH));
+        $this->assertSame(40, strlen($raw));
+        $this->assertSame(Booking::hashCancelToken($raw), $booking->cancel_token);
+        $this->get('/booking/'.$raw)->assertOk();
         $this->assertSame('pending', $booking->status);
     }
 

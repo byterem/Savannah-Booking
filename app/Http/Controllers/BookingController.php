@@ -13,9 +13,7 @@ use Throwable;
 
 class BookingController extends Controller
 {
-    public function __construct(private BookingService $bookings)
-    {
-    }
+    public function __construct(private BookingService $bookings) {}
 
     public function create()
     {
@@ -44,15 +42,16 @@ class BookingController extends Controller
             ]);
         }
 
-        return redirect()->route('booking.show', $booking->cancel_token);
+        return redirect()->route('booking.show', $booking->plainCancelToken);
     }
 
     public function show(string $token)
     {
-        $booking = Booking::where('cancel_token', $token)->firstOrFail();
+        $booking = Booking::findByCancelToken($token);
 
         return view('booked', [
             'booking' => $booking,
+            'token' => $token,
             'cfg' => config('restaurant'),
             'canCancel' => $this->bookings->canDinerCancel($booking),
         ]);
@@ -60,7 +59,7 @@ class BookingController extends Controller
 
     public function cancel(string $token)
     {
-        $booking = Booking::where('cancel_token', $token)->firstOrFail();
+        $booking = Booking::findByCancelToken($token);
 
         if ($booking->status === 'cancelled') {
             return redirect()->route('booking.show', $token)
