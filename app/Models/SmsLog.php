@@ -15,6 +15,7 @@ class SmsLog extends Model
         'status',
         'provider_message_id',
         'error_code',
+        'error_detail',
     ];
 
     protected $casts = [

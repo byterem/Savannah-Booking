@@ -63,6 +63,7 @@ class SmsService
             'status' => $result->status,
             'provider_message_id' => $result->providerMessageId,
             'error_code' => $result->errorCode,
+            'error_detail' => $result->errorDetail,
         ]);
 
         return $result;

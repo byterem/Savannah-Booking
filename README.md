@@ -129,7 +129,7 @@ Run the tests:
 php artisan test
 ```
 
-Current state: 185 tests, all pass.
+Current state: 187 tests, all pass.
 
 Test database setup:
 
@@ -340,7 +340,7 @@ Abuse and cost control:
 - The booking form is rate limited per IP and per phone number.
 - Daily cap: `sms.daily_cap` in `config/sms.php`, default 300. After the cap, messages are skipped and one warning is written to the log for that day.
 - Each booking gets at most 3 sent SMS.
-- `sms_logs` records the booking id, type, status (`sent`, `failed`, `skipped`), provider message id, error code and created date. It has no phone numbers and no message text.
+- `sms_logs` records the booking id, type, status (`sent`, `failed`, `skipped`), provider message id, error code, error detail and created date. When Africa's Talking replies with a non-2xx HTTP code, the error detail holds only the provider's error message, cut to 120 characters, with any run of 7 or more digits replaced by `***`. It has no request data, no API key, no phone numbers and no message text.
 - The owner Reports page shows **SMS sent per day** (sent messages only).
 
 ### Open an Africa's Talking account (the client pays Africa's Talking directly)

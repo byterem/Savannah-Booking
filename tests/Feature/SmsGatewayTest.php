@@ -286,7 +286,7 @@ class SmsGatewayTest extends TestCase
     public function test_sms_logs_table_has_no_phone_or_message_text_columns(): void
     {
         $this->assertTrue(Schema::hasColumns('sms_logs', [
-            'booking_id', 'type', 'status', 'provider_message_id', 'error_code', 'created_at',
+            'booking_id', 'type', 'status', 'provider_message_id', 'error_code', 'error_detail', 'created_at',
         ]));
         $this->assertFalse(Schema::hasColumn('sms_logs', 'phone'));
         $this->assertFalse(Schema::hasColumn('sms_logs', 'message'));
@@ -348,6 +348,69 @@ class SmsGatewayTest extends TestCase
             });
 
         Http::assertSentCount(1);
+    }
+
+    public function test_http_error_saves_masked_provider_reason_with_the_http_code(): void
+    {
+        $this->useLive();
+
+        $cases = [
+            [401, 'Invalid API key'],
+            [403, 'Number *** is blocked'],
+            [500, 'Internal error for ***'],
+        ];
+
+        Http::fake([
+            '*' => Http::sequence()
+                ->push(['errorMessage' => 'Invalid API key'], 401)
+                ->push(['error' => 'Number 0712345678 is blocked'], 403)
+                ->push(['SMSMessageData' => ['Message' => 'Internal error for +254712345678']], 500),
+        ]);
+
+        foreach ($cases as [$status, $expectedDetail]) {
+            $booking = $this->makeBooking();
+
+            try {
+                (new SendBookingSms($booking->id, 'raw-token-123'))->handle();
+                $this->fail('Expected the SMS job to fail so the queue can retry.');
+            } catch (SmsSendFailedException) {
+                // Expected.
+            }
+
+            $log = SmsLog::where('booking_id', $booking->id)->firstOrFail();
+            $this->assertSame('failed', $log->status);
+            $this->assertSame('http_'.$status, $log->error_code);
+            $this->assertSame($expectedDetail, $log->error_detail);
+
+            $text = $log->error_detail.' '.$log->error_code;
+            $this->assertStringNotContainsString('0712345678', $text);
+            $this->assertStringNotContainsString('+254', $text);
+            $this->assertStringNotContainsString('test-api-key', $text);
+            $this->assertStringNotContainsString('Savannah Grill', $text);
+            $this->assertStringNotContainsString('raw-token-123', $text);
+        }
+    }
+
+    public function test_http_error_detail_is_cut_to_120_characters_without_key_or_message_text(): void
+    {
+        $this->useLive();
+        Http::fake(['*' => Http::response(['errorMessage' => 'test-api-key '.str_repeat('a', 200)], 500)]);
+
+        $booking = $this->makeBooking();
+
+        try {
+            (new SendBookingSms($booking->id, 'raw-token-123'))->handle();
+            $this->fail('Expected the SMS job to fail so the queue can retry.');
+        } catch (SmsSendFailedException) {
+            // Expected.
+        }
+
+        $log = SmsLog::where('booking_id', $booking->id)->firstOrFail();
+        $this->assertSame('http_500', $log->error_code);
+        $this->assertSame(120, mb_strlen($log->error_detail));
+        $this->assertStringStartsWith('*** ', $log->error_detail);
+        $this->assertStringNotContainsString('test-api-key', $log->error_detail);
+        $this->assertStringNotContainsString('Savannah Grill', $log->error_detail);
     }
 
     public function test_connection_failure_is_recorded_as_failed_and_throws_for_retry(): void

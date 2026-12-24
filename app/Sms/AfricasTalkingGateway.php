@@ -3,6 +3,7 @@
 namespace App\Sms;
 
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -55,7 +56,10 @@ class AfricasTalkingGateway implements SmsGateway
         }
 
         if ($response->failed()) {
-            return SmsResult::failed('http_'.$response->status());
+            return SmsResult::failed(
+                'http_'.$response->status(),
+                $this->providerErrorDetail($response, $apiKey, $message, $to),
+            );
         }
 
         $recipient = $response->json('SMSMessageData.Recipients.0');
@@ -71,5 +75,47 @@ class AfricasTalkingGateway implements SmsGateway
         }
 
         return SmsResult::failed($statusCode > 0 ? (string) $statusCode : 'invalid_response');
+    }
+
+    /**
+     * Take only the provider's error message, mask private values and cut it to 120 characters.
+     * Never keep the request, the API key, a phone number or the message text.
+     */
+    private function providerErrorDetail(Response $response, string $apiKey, string $message, string $to): ?string
+    {
+        $json = $response->json();
+
+        if (is_array($json)) {
+            $candidates = [
+                $json['errorMessage'] ?? null,
+                $json['error'] ?? null,
+                $json['message'] ?? null,
+                $json['Message'] ?? null,
+                $json['detail'] ?? null,
+                $json['SMSMessageData']['Message'] ?? null,
+            ];
+        } else {
+            $body = trim($response->body());
+            $candidates = ($body !== '' && ! str_contains($body, '<')) ? [$body] : [];
+        }
+
+        foreach ($candidates as $candidate) {
+            if (! is_string($candidate) || trim($candidate) === '') {
+                continue;
+            }
+
+            $detail = strip_tags($candidate);
+            $detail = str_replace($apiKey, '***', $detail);
+            $detail = str_replace($to, '***', $detail);
+            $detail = str_replace($message, '***', $detail);
+            // Any run of 7 or more digits may be a phone number.
+            $detail = preg_replace('/\d{7,}/', '***', $detail) ?? $detail;
+            $detail = trim(preg_replace('/\s+/', ' ', $detail) ?? $detail);
+            $detail = rtrim(mb_substr($detail, 0, 120));
+
+            return $detail === '' ? null : $detail;
+        }
+
+        return null;
     }
 }

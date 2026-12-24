@@ -8,6 +8,7 @@ final readonly class SmsResult
         public string $status,
         public ?string $providerMessageId = null,
         public ?string $errorCode = null,
+        public ?string $errorDetail = null,
     ) {}
 
     public static function sent(?string $providerMessageId): self
@@ -15,9 +16,9 @@ final readonly class SmsResult
         return new self('sent', $providerMessageId, null);
     }
 
-    public static function failed(string $errorCode): self
+    public static function failed(string $errorCode, ?string $errorDetail = null): self
     {
-        return new self('failed', null, $errorCode);
+        return new self('failed', null, $errorCode, $errorDetail);
     }
 
     public static function skipped(string $errorCode): self
