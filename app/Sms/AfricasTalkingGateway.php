@@ -12,18 +12,34 @@ class AfricasTalkingGateway implements SmsGateway
 
     public function send(string $to, string $message, array $context = []): SmsResult
     {
-        $username = (string) config('sms.username', '');
-        $apiKey = (string) config('sms.api_key', '');
-        $senderId = (string) config('sms.sender_id', '');
+        // Spaces around a value count as an empty value.
+        $username = trim((string) config('sms.username', ''));
+        $apiKey = trim((string) config('sms.api_key', ''));
+        $senderId = trim((string) config('sms.sender_id', ''));
 
-        // Never send a request when keys are missing.
-        if ($username === '' || $apiKey === '' || $senderId === '') {
-            return SmsResult::skipped('missing_keys');
+        // Never send a request when a required key is missing. The sender ID is optional.
+        if ($username === '') {
+            return SmsResult::skipped('missing_username');
+        }
+
+        if ($apiKey === '') {
+            return SmsResult::skipped('missing_api_key');
         }
 
         $endpoint = config('sms.endpoints')[$this->mode] ?? null;
         if ($endpoint === null) {
             return SmsResult::skipped('bad_mode');
+        }
+
+        $payload = [
+            'username' => $username,
+            'to' => $to,
+            'message' => $message,
+        ];
+
+        // Send without a "from" value when no sender ID is set.
+        if ($senderId !== '') {
+            $payload['from'] = $senderId;
         }
 
         try {
@@ -33,12 +49,7 @@ class AfricasTalkingGateway implements SmsGateway
             ])
                 ->asForm()
                 ->timeout((int) config('sms.timeout', 10))
-                ->post($endpoint, [
-                    'username' => $username,
-                    'to' => $to,
-                    'message' => $message,
-                    'from' => $senderId,
-                ]);
+                ->post($endpoint, $payload);
         } catch (ConnectionException|Throwable $e) {
             return SmsResult::failed('connection_error');
         }

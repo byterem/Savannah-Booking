@@ -18,6 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request as ClientRequest;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -135,18 +136,20 @@ class SmsGatewayTest extends TestCase
         $this->assertNull($log->provider_message_id);
     }
 
-    public function test_missing_keys_send_nothing_in_sandbox_and_live(): void
+    public function test_each_missing_key_gives_its_own_error_code(): void
     {
         Http::fake();
 
         $cases = [
-            ['live', 'my-app', '', 'SAVANNAH'],
-            ['live', '', 'test-api-key', 'SAVANNAH'],
-            ['live', 'my-app', 'test-api-key', ''],
-            ['sandbox', '', '', ''],
+            ['live', '', 'test-api-key', 'SAVANNAH', 'missing_username'],
+            ['live', '   ', 'test-api-key', 'SAVANNAH', 'missing_username'],
+            ['live', 'my-app', '', 'SAVANNAH', 'missing_api_key'],
+            ['live', 'my-app', '   ', 'SAVANNAH', 'missing_api_key'],
+            ['sandbox', '', '   ', '', 'missing_username'],
+            ['sandbox', 'sandbox', '   ', '', 'missing_api_key'],
         ];
 
-        foreach ($cases as [$mode, $username, $key, $sender]) {
+        foreach ($cases as [$mode, $username, $key, $sender, $expectedCode]) {
             config([
                 'sms.mode' => $mode,
                 'sms.username' => $username,
@@ -159,10 +162,77 @@ class SmsGatewayTest extends TestCase
 
             $log = SmsLog::where('booking_id', $booking->id)->firstOrFail();
             $this->assertSame('skipped', $log->status);
-            $this->assertSame('missing_keys', $log->error_code);
+            $this->assertSame($expectedCode, $log->error_code);
         }
 
         Http::assertNothingSent();
+    }
+
+    public function test_sandbox_with_empty_sender_id_sends_without_a_from_value(): void
+    {
+        $this->fakeSuccess();
+
+        config([
+            'sms.mode' => 'sandbox',
+            'sms.username' => 'sandbox',
+            'sms.api_key' => 'test-api-key',
+            'sms.sender_id' => '',
+        ]);
+
+        $booking = $this->makeBooking();
+        (new SendBookingSms($booking->id, 'raw-token-123'))->handle();
+
+        Http::assertSentCount(1);
+        Http::assertSent(function (ClientRequest $request) {
+            $data = $request->data();
+
+            return $request->url() === config('sms.endpoints.sandbox')
+                && $data['username'] === 'sandbox'
+                && $data['to'] === '+254712345678'
+                && ! array_key_exists('from', $data);
+        });
+
+        $log = SmsLog::where('booking_id', $booking->id)->firstOrFail();
+        $this->assertSame('sent', $log->status);
+        $this->assertNull($log->error_code);
+    }
+
+    public function test_sms_check_command_prints_settings_without_key_or_phone(): void
+    {
+        config([
+            'sms.mode' => 'sandbox',
+            'sms.username' => 'sandbox',
+            'sms.api_key' => 'secret-key-value-123',
+            'sms.sender_id' => 'SAVANNAH',
+        ]);
+
+        $this->assertSame(0, Artisan::call('sms:check'));
+        $output = Artisan::output();
+
+        $this->assertStringContainsString('SMS mode: sandbox', $output);
+        $this->assertStringContainsString('Username: sandbox', $output);
+        $this->assertStringContainsString('API key set: yes (length 20)', $output);
+        $this->assertStringContainsString('Sender ID set: yes', $output);
+        $this->assertStringContainsString('Config cached: '.($this->app->configurationIsCached() ? 'yes' : 'no'), $output);
+
+        $this->assertStringNotContainsString('secret-key-value-123', $output);
+        $this->assertStringNotContainsString('+254', $output);
+        $this->assertStringNotContainsString('0712345678', $output);
+
+        config([
+            'sms.mode' => 'live',
+            'sms.username' => '   ',
+            'sms.api_key' => '',
+            'sms.sender_id' => '   ',
+        ]);
+
+        $this->assertSame(0, Artisan::call('sms:check'));
+        $output = Artisan::output();
+
+        $this->assertStringContainsString('SMS mode: live', $output);
+        $this->assertStringContainsString('Username: (not set)', $output);
+        $this->assertStringContainsString('API key set: no (length 0)', $output);
+        $this->assertStringContainsString('Sender ID set: no', $output);
     }
 
     public function test_africas_talking_payload_shape_for_sandbox_and_live(): void

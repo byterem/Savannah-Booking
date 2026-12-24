@@ -129,7 +129,7 @@ Run the tests:
 php artisan test
 ```
 
-Current state: 183 tests, all pass.
+Current state: 185 tests, all pass.
 
 Test database setup:
 
@@ -323,7 +323,7 @@ The app has one SMS gateway interface with two drivers: `log` and `africastalkin
 - `sandbox` sends through the Africa's Talking sandbox.
 - `live` sends through the real Africa's Talking service.
 
-Keys go in `.env` only: `AT_USERNAME`, `AT_API_KEY`, `AT_SENDER_ID`. Never log the API key, and never commit `.env`. If any of the three keys is missing, the app sends no request and records the message as skipped.
+Keys go in `.env` only: `AT_USERNAME`, `AT_API_KEY`, `AT_SENDER_ID`. Never log the API key, and never commit `.env`. In `sandbox` and `live` modes, `AT_USERNAME` and `AT_API_KEY` are required. If one of them is missing (empty or spaces only), the app sends no request and records the message as skipped with `missing_username` or `missing_api_key`. `AT_SENDER_ID` is optional: when it is empty, the SMS is sent without a `from` value. Run `php artisan sms:check` to see the mode, username, whether the API key is set (and its length), whether a sender ID is set, and whether the config is cached. It prints no secrets.
 
 The diner picks **Send me reminders by**: SMS, WhatsApp or None. Staff see the same choice on the Add booking form as **Guest agreed to receive reminders by**. Nothing is sent without a choice. When the guest chooses SMS:
 
@@ -352,6 +352,6 @@ The client pays Africa's Talking directly for SMS and any sender ID fees. Prices
 3. **Register a sender ID.** In the dashboard, register an alphanumeric sender ID under the SMS sender ID section. For Kenya it must be 11 characters or fewer, with no spaces (hyphens and underscores are allowed). Registration can take time: Safaricom requests sent Monday or Thursday before noon are usually ready on Tuesday or Friday, and other networks can take 7 to 14 working days. The default sender ID only reaches Airtel Kenya. The fee is shown in the dashboard.
 4. **Top up credit.** SMS is prepaid. In the dashboard open **Billing > Top Up** and pay by M-Pesa, bank transfer or card. With low balance, sends fail with code 405.
 5. **Test in sandbox.** Set these values in `.env`:
-   `SMS_MODE=sandbox`, `AT_USERNAME=sandbox`, `AT_API_KEY=<your sandbox API key>`, `AT_SENDER_ID=<a sender ID allowed on your account>`.
+   `SMS_MODE=sandbox`, `AT_USERNAME=sandbox`, `AT_API_KEY=<your sandbox API key>`, `AT_SENDER_ID=<a sender ID allowed on your account>` (or leave it empty). Run `php artisan sms:check` to confirm the keys are seen.
    Run `php artisan queue:work`, make a test booking with SMS chosen, and check the message in the Africa's Talking simulator. Use fake guest data only. The project tests use `Http::fake()` and never call the real Africa's Talking service.
 6. **Go live.** Set `SMS_MODE=live`, `AT_USERNAME=<app username>`, `AT_API_KEY=<live API key>`, `AT_SENDER_ID=<registered sender ID>`. Keep `php artisan queue:work` and the scheduler running.
