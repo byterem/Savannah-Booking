@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Jobs\SendBookingReminder;
+use App\Jobs\SendBookingReminderSms;
 use App\Models\Booking;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
@@ -13,7 +14,7 @@ class SendBookingReminders extends Command
 {
     protected $signature = 'bookings:send-reminders';
 
-    protected $description = 'Send WhatsApp reminders for confirmed bookings with consent, about 24 hours ahead';
+    protected $description = 'Send SMS or WhatsApp reminders for confirmed bookings with a chosen channel, about 24 hours ahead';
 
     public function handle(): int
     {
@@ -21,7 +22,7 @@ class SendBookingReminders extends Command
         $windowEnd = $now->copy()->addHours(24);
 
         $bookings = Booking::where('status', 'confirmed')
-            ->where('reminder_consent', true)
+            ->whereIn('reminder_channel', ['sms', 'whatsapp'])
             ->whereNull('reminded_at')
             ->where('starts_at', '>', $now)
             ->where('starts_at', '<=', $windowEnd)
@@ -51,11 +52,17 @@ class SendBookingReminders extends Command
                 continue;
             }
 
+            $channel = $booking->reminder_channel;
+
             try {
-                SendBookingReminder::dispatch($booking->id, $rawToken);
+                if ($channel === 'sms') {
+                    SendBookingReminderSms::dispatch($booking->id, $rawToken);
+                } else {
+                    SendBookingReminder::dispatch($booking->id, $rawToken);
+                }
             } catch (Throwable $e) {
-                // A slow or failed WhatsApp call never affects the booking.
-                Log::error('WhatsApp booking reminder failed', [
+                // A slow or failed reminder never affects the booking.
+                Log::error($channel === 'sms' ? 'SMS booking reminder failed' : 'WhatsApp booking reminder failed', [
                     'booking_id' => $booking->id,
                     'error' => $e::class,
                 ]);

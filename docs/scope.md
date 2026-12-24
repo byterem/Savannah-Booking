@@ -54,6 +54,22 @@ IN:
 9. Demo seeder for 6 fake sample restaurants (tables, hours, placeholder images), refusing to run when APP_ENV=production.
 10. README updated with feature list, roles, setup, folder map, test count, and instructions for adding a restaurant.
 
+## Change Request 5 (approved by the owner, price agreed separately)
+
+IN:
+1. An SMS gateway interface with two drivers: "log" (default, writes the message text to the log, sends nothing) and "africastalking". SMS_MODE in .env is log, sandbox or live. Keys go in .env only: AT_USERNAME, AT_API_KEY, AT_SENDER_ID. Update .env.example. Never log the API key, and never send a request when keys are missing.
+2. Channel choice: replace the reminder tick with a "Send me reminders by" choice: SMS, WhatsApp or None. A reversible migration turns existing "agreed" ticks into WhatsApp. Update the diner form and the staff form ("Guest agreed to ..."). Never send anything without a choice.
+3. Messages (queued jobs, 3 tries, then log only the booking id and error type):
+   a. Booking SMS right after booking, with the cancel link (only if the guest chose SMS).
+   b. Status SMS when a booking is confirmed, declined or cancelled by staff.
+   c. Reminder SMS about 24 hours before, using the existing reminder command and rules (confirmed bookings only, once only, skip bookings made less than 24 hours ahead).
+4. Message rules: each SMS must be 160 characters or fewer, using only basic GSM characters (no emoji, no curly quotes, no special dashes), with the restaurant name, date, time and party size. Messages are for the booking only. No marketing.
+5. Phone helper: send numbers as +254... Accept only Kenyan mobile numbers (07.., 01.., +254..) for SMS.
+6. Abuse and cost control: rate limit booking submissions per IP and per phone number, a daily SMS cap in config (default 300) after which messages are skipped and one warning is logged, and no more than 3 SMS per booking.
+7. A small sms_logs table: booking id, type, status (sent, failed, skipped), provider message id, error code, created date. No phone numbers, no message text. Show a count of SMS sent per day on the owner Reports page only if it is simple. Otherwise leave it out.
+8. A failed or slow SMS call must never stop a booking.
+9. README: how the client opens an Africa's Talking account, makes an API key, registers a sender ID (it can take time), tops up credit, and tests in the sandbox. The client pays Africa's Talking directly, and prices are on their dashboard.
+
 ## OUT (quoted separately)
 - Online deposit payments
 - SMS reminders

@@ -79,6 +79,10 @@ class BookingService
         $start = Carbon::parse($data['date'].' '.$data['time']);
         $end = $start->copy()->addMinutes($cfg['hold_minutes']);
         $size = (int) $data['party_size'];
+        $channel = $data['reminder_channel'] ?? 'none';
+        if (! in_array($channel, ['sms', 'whatsapp', 'none'], true)) {
+            $channel = 'none';
+        }
 
         if (BlockedDay::withoutGlobalScopes()->where('restaurant_id', $restaurantId)->where('date', $start->toDateString())->exists()) {
             $this->fail('date', 'Sorry, that day is not available for bookings. Please pick another date.');
@@ -93,7 +97,7 @@ class BookingService
             $this->fail('time', 'That time has already passed.');
         }
 
-        return DB::transaction(function () use ($data, $start, $end, $size, $cfg, $source, $restaurantId) {
+        return DB::transaction(function () use ($data, $start, $end, $size, $cfg, $source, $restaurantId, $channel) {
             // One lock per restaurant per day: two people booking the same restaurant
             // and day wait for each other, without blocking other restaurants.
             DB::select('select pg_advisory_xact_lock(?)', [self::lockKey($restaurantId, $start->toDateString())]);
@@ -115,7 +119,7 @@ class BookingService
                 'special_requests' => $data['special_requests'] ?? null,
                 'status' => $source === 'staff' || $size <= $cfg['auto_confirm_up_to'] ? 'confirmed' : 'pending',
                 'source' => $source === 'staff' ? 'staff' : 'online',
-                'reminder_consent' => (bool) ($data['reminder_consent'] ?? false),
+                'reminder_channel' => $channel,
                 'deposit_required' => $size >= $cfg['deposit_from'],
                 'cancel_token' => $token,
             ]);

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use RuntimeException;
@@ -55,6 +56,7 @@ class StaffUserSeeder extends Seeder
                 [
                     'name' => $row['name'],
                     'role' => $row['role'],
+                    'restaurant_id' => Restaurant::defaultId(),
                     'password' => $row['password'],
                 ]
             );

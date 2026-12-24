@@ -17,7 +17,7 @@ class Booking extends Model
     protected $fillable = [
         'restaurant_id', 'starts_at', 'ends_at', 'party_size', 'name', 'phone',
         'status', 'deposit_required', 'deposit_paid', 'cancel_token',
-        'source', 'special_requests', 'reminder_consent', 'reminded_at', 'reminder_token',
+        'source', 'special_requests', 'reminder_channel', 'reminded_at', 'reminder_token',
     ];
 
     protected $casts = [
@@ -25,7 +25,6 @@ class Booking extends Model
         'ends_at' => 'datetime',
         'deposit_required' => 'boolean',
         'deposit_paid' => 'boolean',
-        'reminder_consent' => 'boolean',
         'reminded_at' => 'datetime',
         // Guest details and notes are stored encrypted in the database.
         'name' => 'encrypted',

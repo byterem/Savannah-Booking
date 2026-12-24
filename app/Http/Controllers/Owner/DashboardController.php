@@ -7,6 +7,7 @@ use App\Http\Requests\StoreBookingRequest;
 use App\Models\BlockedDay;
 use App\Models\Booking;
 use App\Services\BookingService;
+use App\Services\SmsService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -87,7 +88,8 @@ class DashboardController extends Controller
     public function storeBooking(StoreBookingRequest $request, BookingService $bookings)
     {
         try {
-            $bookings->create($request->validated(), 'staff');
+            $booking = $bookings->create($request->validated(), 'staff');
+            app(SmsService::class)->queueBookingSms($booking);
 
             return redirect()->route('owner.today')
                 ->with('success', 'Booking added. It is confirmed.');
@@ -101,7 +103,7 @@ class DashboardController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->withInput()->with('error', 'Could not create the booking. ' . $e->getMessage());
+            return back()->withInput()->with('error', 'Could not create the booking. '.$e->getMessage());
         }
     }
 
@@ -113,6 +115,7 @@ class DashboardController extends Controller
             }
 
             $booking->update(['status' => 'confirmed']);
+            app(SmsService::class)->queueStatusSms($booking, 'confirmed');
 
             return $this->redirectAfter($request, 'Booking confirmed.');
         } catch (Throwable $e) {
@@ -137,7 +140,12 @@ class DashboardController extends Controller
                 return $this->redirectAfter($request, 'This booking is already cancelled.', 'error');
             }
 
+            $previous = $booking->status;
             $booking->update(['status' => 'cancelled']);
+
+            if (in_array($previous, ['pending', 'confirmed'], true)) {
+                app(SmsService::class)->queueStatusSms($booking, $previous === 'pending' ? 'declined' : 'cancelled');
+            }
 
             return $this->redirectAfter($request, 'Booking cancelled. The tables are free again.');
         } catch (Throwable $e) {

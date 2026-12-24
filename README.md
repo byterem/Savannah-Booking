@@ -16,7 +16,7 @@
 | Back end | Laravel (PHP 8.2+) |
 | Front end | Laravel Blade pages with Livewire (Alpine.js comes with it) and Tailwind CSS, phone first |
 | Database | PostgreSQL |
-| Outside services | WhatsApp Business Cloud API (alert to the owner on a new booking) |
+| Outside services | WhatsApp Business Cloud API (alert to the owner and WhatsApp reminders); Africa's Talking SMS (booking messages, status updates and SMS reminders) |
 
 ## 3. Setup
 
@@ -41,9 +41,9 @@ Fill in `.env` before `migrate:fresh --seed`:
 
 `migrate:fresh --seed` creates all tables, the 12 tables (40 seats) and the opening hours (Tuesday to Sunday 11:00 to 22:00, Monday closed). `StaffUserSeeder` creates the owner and receptionist accounts from `.env`.
 
-For real WhatsApp alerts, run `php artisan queue:work` in a second terminal (see section 13). In the default `log` mode the message is written to `storage/logs/laravel.log`.
+For real WhatsApp alerts, run `php artisan queue:work` in a second terminal (see section 13). In the default `log` mode the message is written to `storage/logs/laravel.log`. Queued SMS messages also wait for `php artisan queue:work`. SMS works in `log` mode by default; see section 18 for the Africa's Talking keys, sandbox and live modes.
 
-Run `php artisan schedule:work` in a third terminal so the scheduled commands run. They cancel pending bookings that got no answer from the owner in time (`restaurant.pending_release_hours`, default 12 hours) and send WhatsApp reminders about 24 hours before confirmed bookings with consent.
+Run `php artisan schedule:work` in a third terminal so the scheduled commands run. They cancel pending bookings that got no answer from the owner in time (`restaurant.pending_release_hours`, default 12 hours) and send reminders about 24 hours before confirmed bookings by the channel the guest chose (SMS or WhatsApp).
 
 The look (colours, fonts, spacing) lives in the Tailwind theme in `resources/css/app.css`. Change it there to restyle the whole app. Short animations (page content, rows, toasts and the booking check mark) are in the same file, and they turn off when the device asks for reduced motion.
 
@@ -75,8 +75,13 @@ All values go in `.env` (never commit `.env` or real values). `.env.example` has
 | `WHATSAPP_TEMPLATE_OWNER_ALERT` | Name of the approved owner alert template (default `booking_alert_owner`). |
 | `WHATSAPP_TEMPLATE_REMINDER` | Name of the approved guest reminder template (default `booking_reminder_guest`). |
 | `WHATSAPP_TEMPLATE_LANGUAGE` | Template language code (default `en_US`). |
+| `SMS_MODE` | `log` (default: writes the message text to the log, sends nothing), `sandbox` or `live` (Africa's Talking). |
+| `AT_USERNAME` | Africa's Talking app username. Use `sandbox` in sandbox mode. |
+| `AT_API_KEY` | Africa's Talking API key. Never log it or commit it. |
+| `AT_SENDER_ID` | Registered Africa's Talking sender ID. |
+| `SMS_DAILY_CAP` | Maximum SMS sent per day (default `300`). Messages over the cap are skipped. |
 
-`QUEUE_CONNECTION` is not in `.env.example`. It defaults to `database`: queued WhatsApp alerts wait in the `jobs` table until `php artisan queue:work` runs.
+`QUEUE_CONNECTION` is not in `.env.example`. It defaults to `database`: queued WhatsApp alerts and SMS jobs wait in the `jobs` table until `php artisan queue:work` runs.
 
 There is no public sign-up. The logins come from `.env` through `StaffUserSeeder`.
 
@@ -124,7 +129,7 @@ Run the tests:
 php artisan test
 ```
 
-Current state: 155 tests, all pass.
+Current state: 183 tests, all pass.
 
 Test database setup:
 
@@ -132,7 +137,7 @@ Test database setup:
 - Create a separate empty database, for example `savannah_grill_test`. Never point tests at the real database.
 - Create `.env.testing` in the project root. It is ignored by git and never committed. Set `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE=savannah_grill_test`, `DB_USERNAME`, `DB_PASSWORD`, `APP_KEY` (copy it from `.env`), and `APP_TIMEZONE=Africa/Nairobi`.
 - Tests use `RefreshDatabase`, so the test database is wiped and rebuilt on each run.
-- `phpunit.xml` sets `QUEUE_CONNECTION=sync`, so the WhatsApp alert job runs at once in tests. Tests fake the WhatsApp call with `Http::fake()` and never call Meta.
+- `phpunit.xml` sets `QUEUE_CONNECTION=sync`, so queued jobs run at once in tests. Tests fake WhatsApp and Africa's Talking calls with `Http::fake()` and never call Meta or Africa's Talking. Use fake data only.
 
 Code style: `./vendor/bin/pint --test` checks the style. It should report no issues. Run `./vendor/bin/pint` to fix style problems.
 
@@ -165,7 +170,7 @@ Tag releases `v0.1.0`, `v0.2.0`. Back up the database before each release. Write
 
 When a diner books, a queued job sends the owner a WhatsApp message with the date, time, party size, name, phone, special requests (when given) and whether the booking needs approval or a deposit. The job runs on the queue; run `php artisan queue:work` on the server so alerts are sent.
 
-A second queued job sends the guest a reminder about 24 hours before the booking, only when the booking is confirmed and the guest agreed to a reminder. The reminder includes a link to the booking page so the guest can cancel. The scheduled command `bookings:send-reminders` runs every 15 minutes and sends each booking one reminder. In cloud mode both messages use approved WhatsApp templates (see section 17). In `log` mode the message text is written to `storage/logs/laravel.log`. Failed sends retry 3 times, then log only the booking id and error type.
+A second queued job sends the guest a reminder about 24 hours before the booking, only when the booking is confirmed and the guest chose WhatsApp for reminders. The reminder includes a link to the booking page so the guest can cancel. The scheduled command `bookings:send-reminders` runs every 15 minutes and sends each booking one reminder on the chosen channel (SMS or WhatsApp). In cloud mode both WhatsApp messages use approved WhatsApp templates (see section 17). In `log` mode the message text is written to `storage/logs/laravel.log`. Failed sends retry 3 times, then log only the booking id and error type. SMS messages are described in section 18.
 
 Keys go in `.env` (never commit them):
 
@@ -191,20 +196,25 @@ app/Http/        controllers for the booking form, staff login and owner pages
                  (booking form validation)
 app/Http/Middleware/ security headers on every response, and staff session timeout
 app/Jobs/        SendOwnerWhatsAppAlert (queued WhatsApp alert),
-                 SendBookingReminder (queued WhatsApp reminder to the guest)
-app/Models/      Booking, DiningTable, BlockedDay, OpeningHour, User
-app/Support/     Phone (Kenyan number to 254.. format for WhatsApp)
+                 SendBookingReminder (queued WhatsApp reminder to the guest),
+                 SendBookingSms, SendBookingStatusSms, SendBookingReminderSms (queued SMS)
+app/Models/      Booking, DiningTable, BlockedDay, OpeningHour, User, Restaurant, SmsLog
+app/Sms/         SmsGateway interface, LogSmsGateway, AfricasTalkingGateway,
+                 SmsMessage (160-character GSM message builder), SmsResult, SmsSendFailedException
+app/Support/     Phone (Kenyan numbers: 254.. for WhatsApp, +254... for SMS)
 app/Livewire/    DayBookings (owner Today/Calendar list and row actions),
                  BookingForm (booking date, party size and live time list)
 app/Services/    BookingService (time slots, table picking, double-booking lock, create),
-                 ReportService (owner analytics, heat map, CSV formula-injection guard)
+                 ReportService (owner analytics, heat map, SMS per day, CSV guard),
+                 SmsService (gateway, caps, sms_logs)
 app/Console/     Commands/ReleasePendingBookings (auto-release pending bookings),
-                 SendBookingReminders (24-hour guest reminders)
+                 SendBookingReminders (24-hour SMS or WhatsApp guest reminders)
 config/          restaurant.php (hold time, party limits, deposit, free cancel hours,
-                 pending auto-release hours); services.php (WhatsApp keys and template names)
+                 pending auto-release hours, booking phone rate limit); services.php
+                 (WhatsApp keys and template names); sms.php (mode, keys, daily cap)
 database/        migrations/ (bookings, tables, user roles, blocked days, opening hours,
-                 source and special requests on bookings, reminder consent and tokens);
-                 seeders/ (DiningTableSeeder: 12 tables / 40 seats;
+                 source and special requests on bookings, reminder channel and tokens,
+                 sms_logs); seeders/ (DiningTableSeeder: 12 tables / 40 seats;
                  StaffUserSeeder: owner and receptionist logins from .env)
 resources/       css/app.css (Tailwind theme and motion); views/ (booking form, confirmation, login,
                  owner Today, Calendar, Add booking and Settings, livewire/, components, layouts);
@@ -244,9 +254,9 @@ Do these steps before the site takes real bookings:
 3. **HTTPS:** install a valid HTTPS certificate on the server. The app sends HSTS only in production. Check that `http://` goes to `https://`.
 4. **Staff passwords:** set strong values for `OWNER_PASSWORD` and `RECEPTION_PASSWORD`. The seeder refuses to run in production with a sample password. Passwords are stored hashed (bcrypt).
 5. **Database:** use a strong database password, take a backup before go-live, then run `php artisan migrate --force`. The migrations encrypt old guest names and phones, and hash old cancel tokens.
-6. **Queue:** set the WhatsApp keys, set `WHATSAPP_MODE=cloud` if real alerts are wanted, and run `php artisan queue:work` under a process manager so alerts are sent.
-7. **Scheduler:** add a cron entry (`* * * * * php artisan schedule:run`) so the pending booking auto-release runs every five minutes and the guest reminders run every 15 minutes. Set `restaurant.pending_release_hours` in `config/restaurant.php` if the owner wants a different limit. Create and get the WhatsApp templates approved first (section 17).
-8. **Sessions and limits:** staff sessions end after 2 hours of no activity. Five failed logins lock that email and IP for 5 minutes. The booking form, cancel action and login page have rate limits.
+6. **Queue:** set the WhatsApp keys and `WHATSAPP_MODE=cloud` if real WhatsApp messages are wanted, set `SMS_MODE=live` with the Africa's Talking keys if real SMS are wanted, and run `php artisan queue:work` under a process manager so messages are sent.
+7. **Scheduler:** add a cron entry (`* * * * * php artisan schedule:run`) so the pending booking auto-release runs every five minutes and the guest reminders run every 15 minutes. Set `restaurant.pending_release_hours` in `config/restaurant.php` if the owner wants a different limit. Create and get the WhatsApp templates approved first (section 17), and register the Africa's Talking sender ID (section 18).
+8. **Sessions and limits:** staff sessions end after 2 hours of no activity. Five failed logins lock that email and IP for 5 minutes. The booking form is limited to 10 submissions per minute per IP and 5 per 10 minutes per phone number, and the cancel action and login page have rate limits. SMS has a daily cap (`sms.daily_cap`, default 300) and at most 3 SMS per booking.
 9. **Cookies:** session cookie is `Secure`, `HttpOnly` and `SameSite=Lax` in production.
 10. **Checks on the live site:** make a test booking, open its link, cancel it, log in as owner and receptionist, and try a wrong cancel link (must show 404).
 11. **Dependencies:** run `composer audit` and `npm audit` and fix anything serious before launch.
@@ -304,3 +314,44 @@ See you soon.
 Placeholders: `{{1}}` guest name, `{{2}}` date, `{{3}}` time, `{{4}}` party size, `{{5}}` link to the booking page (the guest can cancel from there).
 
 Messages are sent to numbers in the `254...` format. The phone helper in `app/Support/Phone.php` converts `07..`, `01..` and `+254..` numbers to that format.
+
+## 18. SMS (booking messages, status updates and reminders)
+
+The app has one SMS gateway interface with two drivers: `log` and `africastalking`. `SMS_MODE` in `.env` is `log`, `sandbox` or `live`.
+
+- `log` is the default. It writes the message text to `storage/logs/laravel.log` and sends nothing. No account is needed.
+- `sandbox` sends through the Africa's Talking sandbox.
+- `live` sends through the real Africa's Talking service.
+
+Keys go in `.env` only: `AT_USERNAME`, `AT_API_KEY`, `AT_SENDER_ID`. Never log the API key, and never commit `.env`. If any of the three keys is missing, the app sends no request and records the message as skipped.
+
+The diner picks **Send me reminders by**: SMS, WhatsApp or None. Staff see the same choice on the Add booking form as **Guest agreed to receive reminders by**. Nothing is sent without a choice. When the guest chooses SMS:
+
+- A booking SMS goes out right after the booking, with the cancel link.
+- A status SMS goes out when staff confirm, decline or cancel the booking.
+- A reminder SMS goes out about 24 hours before the booking, using the `bookings:send-reminders` command and its rules: confirmed bookings only, once only, and skip bookings made less than 24 hours ahead.
+
+Queued jobs try 3 times. After the last failure, the app logs only the booking id and the error type. A failed or slow SMS call never stops a booking or a staff action.
+
+Message rules: each SMS is 160 characters or fewer, uses basic GSM characters only (no emoji, no curly quotes, no special dashes), and includes the restaurant name, date, time and party size. Messages are about the booking only. There is no marketing. Phone numbers must be Kenyan mobiles (`07..`, `01..` or `+254..`) and are sent as `+254...`.
+
+Abuse and cost control:
+
+- The booking form is rate limited per IP and per phone number.
+- Daily cap: `sms.daily_cap` in `config/sms.php`, default 300. After the cap, messages are skipped and one warning is written to the log for that day.
+- Each booking gets at most 3 sent SMS.
+- `sms_logs` records the booking id, type, status (`sent`, `failed`, `skipped`), provider message id, error code and created date. It has no phone numbers and no message text.
+- The owner Reports page shows **SMS sent per day** (sent messages only).
+
+### Open an Africa's Talking account (the client pays Africa's Talking directly)
+
+The client pays Africa's Talking directly for SMS and any sender ID fees. Prices are on the Africa's Talking dashboard. The app does not bill SMS.
+
+1. **Open the account.** Go to `africastalking.com`, create an account and complete the email and phone checks. Open or create the app for the restaurant in the dashboard. Note the app username (not your login email).
+2. **Make an API key.** In the dashboard, open **Settings > API Key** and generate a key. Copy it to `AT_API_KEY`. For testing, use **Go To Sandbox App** and make a sandbox API key instead. A new key can take about 3 minutes to start working. Put the key in `.env` only. Never share it in chat, logs or git.
+3. **Register a sender ID.** In the dashboard, register an alphanumeric sender ID under the SMS sender ID section. For Kenya it must be 11 characters or fewer, with no spaces (hyphens and underscores are allowed). Registration can take time: Safaricom requests sent Monday or Thursday before noon are usually ready on Tuesday or Friday, and other networks can take 7 to 14 working days. The default sender ID only reaches Airtel Kenya. The fee is shown in the dashboard.
+4. **Top up credit.** SMS is prepaid. In the dashboard open **Billing > Top Up** and pay by M-Pesa, bank transfer or card. With low balance, sends fail with code 405.
+5. **Test in sandbox.** Set these values in `.env`:
+   `SMS_MODE=sandbox`, `AT_USERNAME=sandbox`, `AT_API_KEY=<your sandbox API key>`, `AT_SENDER_ID=<a sender ID allowed on your account>`.
+   Run `php artisan queue:work`, make a test booking with SMS chosen, and check the message in the Africa's Talking simulator. Use fake guest data only. The project tests use `Http::fake()` and never call the real Africa's Talking service.
+6. **Go live.** Set `SMS_MODE=live`, `AT_USERNAME=<app username>`, `AT_API_KEY=<live API key>`, `AT_SENDER_ID=<registered sender ID>`. Keep `php artisan queue:work` and the scheduler running.

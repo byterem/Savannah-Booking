@@ -69,6 +69,8 @@ class ReportService
         $byHour = $this->buildByHour($currentRows, $hours);
         $statusSplit = $this->buildStatusSplit($currentRows);
         $heatmap = $this->buildHeatmap($currentRows, $hours);
+        $smsPerDay = $this->buildSmsPerDay($start, $end, $restaurantId, $days);
+        $smsTotal = array_sum(array_column($smsPerDay, 'count'));
 
         return [
             'from' => $start,
@@ -85,8 +87,45 @@ class ReportService
             'status_split' => $statusSplit,
             'heatmap' => $heatmap,
             'hours' => $hours,
+            'sms_per_day' => $smsPerDay,
+            'sms_total' => $smsTotal,
             'has_data' => $current['total_bookings'] > 0,
         ];
+    }
+
+    /**
+     * Count SMS sent successfully per day, scoped to the restaurant.
+     *
+     * @return array<int, array{date: string, label: string, count: int}>
+     */
+    private function buildSmsPerDay(Carbon $start, Carbon $end, ?int $restaurantId, int $days): array
+    {
+        $query = DB::table('sms_logs as s')
+            ->join('bookings as b', 'b.id', '=', 's.booking_id')
+            ->where('s.status', 'sent')
+            ->whereBetween('s.created_at', [$start->toDateTimeString(), $end->toDateTimeString()])
+            ->select(['s.created_at']);
+
+        if ($restaurantId !== null) {
+            $query->where('b.restaurant_id', $restaurantId);
+        }
+
+        $counts = $query->get()->countBy(function ($row) {
+            return Carbon::parse($row->created_at)->timezone(self::TIMEZONE)->toDateString();
+        });
+
+        $result = [];
+        for ($i = 0; $i < $days; $i++) {
+            $day = $start->copy()->addDays($i);
+            $key = $day->toDateString();
+            $result[] = [
+                'date' => $key,
+                'label' => $day->format('j M'),
+                'count' => (int) ($counts[$key] ?? 0),
+            ];
+        }
+
+        return $result;
     }
 
     /**

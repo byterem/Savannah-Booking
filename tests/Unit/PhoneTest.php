@@ -29,4 +29,20 @@ class PhoneTest extends TestCase
     {
         $this->assertSame('447911123456', Phone::whatsapp('+44 7911 123456'));
     }
+
+    public function test_sms_helper_formats_kenyan_mobiles_to_plus_254(): void
+    {
+        $this->assertSame('+254712345678', Phone::sms('0712345678'));
+        $this->assertSame('+254112345678', Phone::sms('0112345678'));
+        $this->assertSame('+254712345678', Phone::sms('+254712345678'));
+        $this->assertSame('+254712345678', Phone::sms('0712 345 678'));
+        $this->assertSame('+254712345678', Phone::sms('254712345678'));
+    }
+
+    public function test_sms_helper_rejects_non_kenyan_or_non_mobile_numbers(): void
+    {
+        foreach (['+447911123456', '+255712345678', '0201234567', '07123456789', '071234567', '', 'abc', '+254812345678'] as $number) {
+            $this->assertNull(Phone::sms($number), 'Number should be rejected: '.$number);
+        }
+    }
 }

@@ -241,6 +241,34 @@
         </section>
     @endif
 
+    {{-- SMS sent per day --}}
+    <section class="mt-6 rounded-card border border-line bg-card p-4 desk:p-5">
+        <div class="flex flex-wrap items-end justify-between gap-2">
+            <h2 class="font-serif text-xl font-bold text-ink">SMS sent per day</h2>
+            <span class="text-sm text-muted">{{ number_format($report['sms_total']) }} sent</span>
+        </div>
+        <p class="mt-1 text-sm text-muted">Only messages sent successfully are counted. Skipped and failed messages are not counted.</p>
+        @if ($report['sms_total'] > 0)
+            <div class="mt-4 overflow-x-auto">
+                <table class="w-full min-w-[280px] border-collapse text-left text-sm">
+                    <thead class="bg-table-head text-muted">
+                        <tr><th class="px-2 py-1.5">Date</th><th class="px-2 py-1.5 text-right">SMS sent</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-line">
+                        @foreach ($report['sms_per_day'] as $item)
+                            <tr>
+                                <td class="px-2 py-1">{{ $item['date'] }}</td>
+                                <td class="px-2 py-1 text-right">{{ $item['count'] }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @else
+            <p class="mt-3 text-sm text-muted">No SMS sent in this period.</p>
+        @endif
+    </section>
+
     {{-- CSV Export --}}
     <section class="mt-6 rounded-card border border-line bg-card p-4 desk:p-5">
         <h2 class="font-serif text-xl font-bold text-ink">Download bookings CSV</h2>

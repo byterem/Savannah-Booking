@@ -4,6 +4,7 @@ namespace App\Livewire;
 
 use App\Models\BlockedDay;
 use App\Models\Booking;
+use App\Services\SmsService;
 use Carbon\Carbon;
 use Livewire\Component;
 
@@ -45,6 +46,7 @@ class DayBookings extends Component
         }
 
         $booking->update(['status' => 'confirmed']);
+        app(SmsService::class)->queueStatusSms($booking, 'confirmed');
         $this->toast('Booking confirmed.');
     }
 
@@ -60,7 +62,13 @@ class DayBookings extends Component
             return;
         }
 
+        $previous = $booking->status;
         $booking->update(['status' => 'cancelled']);
+
+        if (in_array($previous, ['pending', 'confirmed'], true)) {
+            app(SmsService::class)->queueStatusSms($booking, $previous === 'pending' ? 'declined' : 'cancelled');
+        }
+
         $this->toast('Booking cancelled. The tables are free again.');
     }
 

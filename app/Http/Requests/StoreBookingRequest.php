@@ -21,7 +21,7 @@ class StoreBookingRequest extends FormRequest
             // Kenyan mobile: 07xx, 01xx, +2547xx, 2547xx
             'phone' => ['required', 'regex:/^(?:\+?254|0)[17]\d{8}$/'],
             'special_requests' => ['nullable', 'string', 'max:300'],
-            'reminder_consent' => ['nullable', 'boolean'],
+            'reminder_channel' => ['nullable', 'in:sms,whatsapp,none'],
         ];
     }
 

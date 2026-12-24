@@ -12,7 +12,7 @@
             partySize: {{ (int) old('party_size', 2) }},
             time: '',
             requests: @js(old('special_requests', '')),
-            reminder: {{ old('reminder_consent') ? 'true' : 'false' }},
+            channel: @js(old('reminder_channel', 'none')),
             depositFrom: {{ (int) $cfg['deposit_from'] }},
             depositAmount: @js(number_format($cfg['deposit_amount'])),
             sync(e) {
@@ -21,7 +21,7 @@
                 if (e.target.id === 'party_size') this.partySize = Number(e.target.value) || 1;
                 if (e.target.id === 'time') this.time = e.target.value;
                 if (e.target.id === 'special_requests') this.requests = e.target.value;
-                if (e.target.id === 'reminder_consent') this.reminder = e.target.checked;
+                if (e.target.name === 'reminder_channel') this.channel = e.target.value;
             }
         }"
         @input="sync($event)"
@@ -55,11 +55,18 @@
                     <textarea id="special_requests" name="special_requests" maxlength="300" rows="3" class="block min-h-24 w-full rounded-field border border-field bg-card px-3 py-3 text-base text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/40">{{ old('special_requests') }}</textarea>
                 </x-field>
 
-                <label for="reminder_consent" class="flex cursor-pointer items-start gap-3 text-[15px] text-ink">
-                    <input type="hidden" name="reminder_consent" value="0">
-                    <input id="reminder_consent" type="checkbox" name="reminder_consent" value="1" class="mt-0.5 h-5 w-5 shrink-0 accent-brand" @checked(old('reminder_consent'))>
-                    <span>Guest agreed to a reminder</span>
-                </label>
+                <fieldset class="space-y-2">
+                    <legend class="text-[15px] font-semibold text-ink">Guest agreed to receive reminders by</legend>
+                    <div class="flex flex-wrap gap-4 text-[15px] text-ink">
+                        @foreach (['sms' => 'SMS', 'whatsapp' => 'WhatsApp', 'none' => 'None'] as $value => $label)
+                            <label for="reminder_channel_{{ $value }}" class="flex cursor-pointer items-center gap-2">
+                                <input id="reminder_channel_{{ $value }}" type="radio" name="reminder_channel" value="{{ $value }}" class="h-5 w-5 accent-brand" @checked(old('reminder_channel', 'none') === $value)>
+                                <span>{{ $label }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                    <p class="text-xs text-muted">Choose None when the guest did not agree to reminders. Nothing is sent without a choice.</p>
+                </fieldset>
 
                 <p class="text-sm text-muted">Source: Staff</p>
             </fieldset>
@@ -96,8 +103,8 @@
                     <dd class="mt-1 break-words text-ink" x-text="requests.trim() || 'None'">{{ old('special_requests') ?: 'None' }}</dd>
                 </div>
                 <div class="border-t border-line pt-3">
-                    <dt class="text-muted">WhatsApp reminder</dt>
-                    <dd class="mt-1 text-ink" x-text="reminder ? 'Guest agreed to a 24-hour reminder.' : 'No reminder will be sent.'"></dd>
+                    <dt class="text-muted">Reminders</dt>
+                    <dd class="mt-1 text-ink" x-text="channel === 'sms' ? 'Guest agreed to SMS messages.' : (channel === 'whatsapp' ? 'Guest agreed to a WhatsApp reminder.' : 'No reminders will be sent.')"></dd>
                 </div>
             </dl>
         </aside>

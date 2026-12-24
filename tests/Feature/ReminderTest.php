@@ -50,7 +50,7 @@ class ReminderTest extends TestCase
             'phone' => '0700000000',
             'status' => 'confirmed',
             'source' => 'online',
-            'reminder_consent' => true,
+            'reminder_channel' => 'whatsapp',
             'deposit_required' => false,
             'deposit_paid' => false,
             'cancel_token' => $rawToken,
@@ -138,12 +138,12 @@ class ReminderTest extends TestCase
         Http::assertSentCount(1);
     }
 
-    public function test_no_reminder_without_consent(): void
+    public function test_no_reminder_without_a_channel_choice(): void
     {
         $this->useCloud();
         Http::fake();
 
-        $booking = $this->makeBooking(['reminder_consent' => false]);
+        $booking = $this->makeBooking(['reminder_channel' => 'none']);
         $this->runCommandInWindow();
 
         Http::assertNothingSent();
@@ -315,68 +315,69 @@ class ReminderTest extends TestCase
             });
     }
 
-    public function test_consent_is_saved_from_the_diner_form_with_unticked_default(): void
+    public function test_channel_choice_is_saved_from_the_diner_form_with_none_as_default(): void
     {
         $this->get('/r/savannah-grill/book')
             ->assertOk()
-            ->assertSee('Send me a WhatsApp reminder')
-            ->assertSee('name="reminder_consent"', false)
-            ->assertDontSee('name="reminder_consent" value="1" class="mt-0.5 h-5 w-5 shrink-0 accent-brand" checked', false);
+            ->assertSee('Send me reminders by')
+            ->assertSee('name="reminder_channel"', false)
+            ->assertDontSee('reminder_consent');
 
         $this->post('/r/savannah-grill/book', [
             'date' => '2027-01-05',
             'time' => '13:00',
             'party_size' => 2,
-            'name' => 'No Consent',
+            'name' => 'No Choice',
             'phone' => '0700000000',
         ])->assertRedirect();
 
-        $this->assertFalse(Booking::orderBy('id')->firstOrFail()->reminder_consent);
+        $this->assertSame('none', Booking::orderBy('id')->firstOrFail()->reminder_channel);
 
         $this->post('/r/savannah-grill/book', [
             'date' => '2027-01-05',
             'time' => '13:30',
             'party_size' => 2,
-            'name' => 'Yes Consent',
-            'phone' => '0700000000',
-            'reminder_consent' => '1',
+            'name' => 'SMS Choice',
+            'phone' => '0700000001',
+            'reminder_channel' => 'sms',
         ])->assertRedirect();
 
-        $this->assertTrue(Booking::orderByDesc('id')->firstOrFail()->reminder_consent);
+        $this->assertSame('sms', Booking::orderByDesc('id')->firstOrFail()->reminder_channel);
     }
 
-    public function test_consent_is_saved_from_the_staff_form(): void
+    public function test_channel_choice_is_saved_from_the_staff_form(): void
     {
         $owner = User::factory()->create(['role' => 'owner']);
 
         $this->actingAs($owner)
             ->get(route('owner.bookings.create'))
             ->assertOk()
-            ->assertSee('Guest agreed to a reminder')
-            ->assertSee('name="reminder_consent"', false);
+            ->assertSee('Guest agreed to receive reminders by')
+            ->assertSee('name="reminder_channel"', false)
+            ->assertDontSee('reminder_consent');
 
         $this->actingAs($owner)
             ->post(route('owner.bookings.store'), [
                 'date' => '2027-01-05',
                 'time' => '13:00',
                 'party_size' => 2,
-                'name' => 'Staff No Consent',
+                'name' => 'Staff No Choice',
                 'phone' => '0700000000',
             ])->assertRedirect(route('owner.today'));
 
-        $this->assertFalse(Booking::orderBy('id')->firstOrFail()->reminder_consent);
+        $this->assertSame('none', Booking::orderBy('id')->firstOrFail()->reminder_channel);
 
         $this->actingAs($owner)
             ->post(route('owner.bookings.store'), [
                 'date' => '2027-01-05',
                 'time' => '14:00',
                 'party_size' => 2,
-                'name' => 'Staff Yes Consent',
-                'phone' => '0700000000',
-                'reminder_consent' => '1',
+                'name' => 'Staff WhatsApp Choice',
+                'phone' => '0700000002',
+                'reminder_channel' => 'whatsapp',
             ])->assertRedirect(route('owner.today'));
 
-        $this->assertTrue(Booking::orderByDesc('id')->firstOrFail()->reminder_consent);
+        $this->assertSame('whatsapp', Booking::orderByDesc('id')->firstOrFail()->reminder_channel);
     }
 
     public function test_reminder_command_is_scheduled_every_fifteen_minutes(): void

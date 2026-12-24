@@ -14,4 +14,7 @@ return [
     'pending_release_hours' => 12,
     // Staff are logged out after this many minutes without activity.
     'staff_session_timeout_minutes' => 120,
+    // Booking form abuse control per phone number (the IP limit is on the route).
+    'booking_phone_limit' => 5,
+    'booking_phone_window_minutes' => 10,
 ];

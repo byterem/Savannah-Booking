@@ -7,14 +7,16 @@ use App\Jobs\SendOwnerWhatsAppAlert;
 use App\Models\Booking;
 use App\Models\Restaurant;
 use App\Services\BookingService;
+use App\Services\SmsService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 use Throwable;
 
 class BookingController extends Controller
 {
-    public function __construct(private BookingService $bookings) {}
+    public function __construct(private BookingService $bookings, private SmsService $sms) {}
 
     public function create(string $slug)
     {
@@ -37,6 +39,8 @@ class BookingController extends Controller
             $restaurant = $this->findPublishedRestaurant($slug);
             $booking = $this->bookings->create($request->validated(), 'online', $restaurant);
 
+            $this->sms->queueBookingSms($booking);
+
             try {
                 SendOwnerWhatsAppAlert::dispatch($booking->id);
             } catch (Throwable $e) {
@@ -51,7 +55,7 @@ class BookingController extends Controller
                 'token' => $booking->plainCancelToken,
             ]);
         } catch (Throwable $e) {
-            if ($e instanceof ValidationException || $e instanceof \Symfony\Component\HttpKernel\Exception\HttpException) {
+            if ($e instanceof ValidationException || $e instanceof HttpException) {
                 throw $e;
             }
 

@@ -19,7 +19,9 @@ Route::get('/sitemap.xml', [DirectoryController::class, 'sitemap'])->name('sitem
 // Public restaurant pages & booking flow
 Route::get('/r/{slug}', [DirectoryController::class, 'show'])->name('restaurants.show');
 Route::get('/r/{slug}/book', [BookingController::class, 'create'])->name('restaurants.book');
-Route::post('/r/{slug}/book', [BookingController::class, 'store'])->middleware('throttle:10,1')->name('restaurants.booking.store');
+Route::post('/r/{slug}/book', [BookingController::class, 'store'])
+    ->middleware(['throttle:10,1', 'throttle:booking-phone'])
+    ->name('restaurants.booking.store');
 Route::get('/r/{slug}/booking/{token}', [BookingController::class, 'show'])->name('restaurants.booking.show');
 Route::post('/r/{slug}/booking/{token}/cancel', [BookingController::class, 'cancel'])->middleware('throttle:10,1')->name('restaurants.booking.cancel');
 
