@@ -33,7 +33,8 @@ class AfricasTalkingGateway implements SmsGateway
         }
 
         $payload = [
-            'username' => $username,
+            // Africa's Talking always uses the username "sandbox" for the sandbox host.
+            'username' => $this->mode === 'sandbox' ? 'sandbox' : $username,
             'to' => $to,
             'message' => $message,
         ];
@@ -95,16 +96,23 @@ class AfricasTalkingGateway implements SmsGateway
                 $json['SMSMessageData']['Message'] ?? null,
             ];
         } else {
-            $body = trim($response->body());
-            $candidates = ($body !== '' && ! str_contains($body, '<')) ? [$body] : [];
+            // Plain text and HTML error pages (for example a 403 Forbidden page).
+            $candidates = [$response->body()];
         }
+
+        // Use the HTTP reason when the body has no readable text.
+        $candidates[] = $response->reason();
 
         foreach ($candidates as $candidate) {
             if (! is_string($candidate) || trim($candidate) === '') {
                 continue;
             }
 
-            $detail = strip_tags($candidate);
+            // Turn an HTML page into plain words, keeping the text only.
+            $detail = preg_replace('/<(script|style)\b[^>]*>.*?<\/\1>/is', ' ', $candidate) ?? $candidate;
+            $detail = preg_replace('/<[^>]+>/', ' ', $detail) ?? $detail;
+            $detail = html_entity_decode($detail, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            $detail = strip_tags($detail);
             $detail = str_replace($apiKey, '***', $detail);
             $detail = str_replace($to, '***', $detail);
             $detail = str_replace($message, '***', $detail);

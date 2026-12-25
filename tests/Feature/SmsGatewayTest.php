@@ -11,6 +11,7 @@ use App\Models\SmsLog;
 use App\Models\User;
 use App\Services\ReportService;
 use App\Services\SmsService;
+use App\Sms\SmsMessage;
 use App\Sms\SmsSendFailedException;
 use Carbon\Carbon;
 use Database\Seeders\DiningTableSeeder;
@@ -168,33 +169,40 @@ class SmsGatewayTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_sandbox_with_empty_sender_id_sends_without_a_from_value(): void
+    public function test_empty_sender_id_sends_without_a_from_value_in_sandbox_and_live(): void
     {
         $this->fakeSuccess();
 
-        config([
-            'sms.mode' => 'sandbox',
-            'sms.username' => 'sandbox',
-            'sms.api_key' => 'test-api-key',
-            'sms.sender_id' => '',
-        ]);
+        foreach (['sandbox', 'live'] as $mode) {
+            config([
+                'sms.mode' => $mode,
+                'sms.username' => $mode === 'sandbox' ? 'sandbox' : 'my-app',
+                'sms.api_key' => 'test-api-key',
+                'sms.sender_id' => '',
+            ]);
 
-        $booking = $this->makeBooking();
-        (new SendBookingSms($booking->id, 'raw-token-123'))->handle();
+            $booking = $this->makeBooking();
+            (new SendBookingSms($booking->id, 'raw-token-123'))->handle();
 
-        Http::assertSentCount(1);
-        Http::assertSent(function (ClientRequest $request) {
-            $data = $request->data();
+            $expectedUrl = $mode === 'sandbox'
+                ? 'https://api.sandbox.africastalking.com/version1/messaging'
+                : 'https://api.africastalking.com/version1/messaging';
 
-            return $request->url() === config('sms.endpoints.sandbox')
-                && $data['username'] === 'sandbox'
-                && $data['to'] === '+254712345678'
-                && ! array_key_exists('from', $data);
-        });
+            Http::assertSent(function (ClientRequest $request) use ($expectedUrl, $mode) {
+                $data = $request->data();
 
-        $log = SmsLog::where('booking_id', $booking->id)->firstOrFail();
-        $this->assertSame('sent', $log->status);
-        $this->assertNull($log->error_code);
+                return $request->url() === $expectedUrl
+                    && $data['username'] === ($mode === 'sandbox' ? 'sandbox' : 'my-app')
+                    && $data['to'] === '+254712345678'
+                    && ! array_key_exists('from', $data);
+            });
+
+            $log = SmsLog::where('booking_id', $booking->id)->firstOrFail();
+            $this->assertSame('sent', $log->status);
+            $this->assertNull($log->error_code);
+        }
+
+        Http::assertSentCount(2);
     }
 
     public function test_sms_check_command_prints_settings_without_key_or_phone(): void
@@ -211,6 +219,8 @@ class SmsGatewayTest extends TestCase
 
         $this->assertStringContainsString('SMS mode: sandbox', $output);
         $this->assertStringContainsString('Username: sandbox', $output);
+        $this->assertStringContainsString('Endpoint host: api.sandbox.africastalking.com', $output);
+        $this->assertStringContainsString('Endpoint path: /version1/messaging', $output);
         $this->assertStringContainsString('API key set: yes (length 20)', $output);
         $this->assertStringContainsString('Sender ID set: yes', $output);
         $this->assertStringContainsString('Config cached: '.($this->app->configurationIsCached() ? 'yes' : 'no'), $output);
@@ -231,8 +241,42 @@ class SmsGatewayTest extends TestCase
 
         $this->assertStringContainsString('SMS mode: live', $output);
         $this->assertStringContainsString('Username: (not set)', $output);
+        $this->assertStringContainsString('Endpoint host: api.africastalking.com', $output);
+        $this->assertStringContainsString('Endpoint path: /version1/messaging', $output);
         $this->assertStringContainsString('API key set: no (length 0)', $output);
         $this->assertStringContainsString('Sender ID set: no', $output);
+    }
+
+    public function test_sandbox_always_uses_the_sandbox_username_and_endpoint(): void
+    {
+        $this->fakeSuccess();
+
+        config([
+            'sms.mode' => 'sandbox',
+            'sms.username' => 'my-live-app',
+            'sms.api_key' => 'test-api-key',
+            'sms.sender_id' => 'SAVANNAH',
+        ]);
+
+        $booking = $this->makeBooking();
+        (new SendBookingSms($booking->id, 'raw-token-123'))->handle();
+
+        Http::assertSent(function (ClientRequest $request) {
+            $data = $request->data();
+
+            return $request->url() === 'https://api.sandbox.africastalking.com/version1/messaging'
+                && $data['username'] === 'sandbox';
+        });
+
+        $this->assertSame('sent', SmsLog::where('booking_id', $booking->id)->firstOrFail()->status);
+
+        $this->assertSame(0, Artisan::call('sms:check'));
+        $output = Artisan::output();
+        $this->assertStringContainsString('Username: sandbox', $output);
+        $this->assertStringContainsString('Endpoint host: api.sandbox.africastalking.com', $output);
+        $this->assertStringContainsString('Endpoint path: /version1/messaging', $output);
+        $this->assertStringNotContainsString('my-live-app', $output);
+        $this->assertStringNotContainsString('test-api-key', $output);
     }
 
     public function test_africas_talking_payload_shape_for_sandbox_and_live(): void
@@ -251,7 +295,9 @@ class SmsGatewayTest extends TestCase
             $token = 'raw-token-123';
             (new SendBookingSms($booking->id, $token))->handle();
 
-            $expectedUrl = config("sms.endpoints.$mode");
+            $expectedUrl = $mode === 'sandbox'
+                ? 'https://api.sandbox.africastalking.com/version1/messaging'
+                : 'https://api.africastalking.com/version1/messaging';
 
             Http::assertSent(function (ClientRequest $request) use ($expectedUrl, $mode, $token) {
                 $data = $request->data();
@@ -411,6 +457,79 @@ class SmsGatewayTest extends TestCase
         $this->assertStringStartsWith('*** ', $log->error_detail);
         $this->assertStringNotContainsString('test-api-key', $log->error_detail);
         $this->assertStringNotContainsString('Savannah Grill', $log->error_detail);
+    }
+
+    public function test_plain_text_403_body_is_saved_safely_in_error_detail_and_logs_have_no_key(): void
+    {
+        $this->useLive();
+        $booking = $this->makeBooking();
+        $message = SmsMessage::booking($booking, route('restaurants.booking.show', [
+            'slug' => 'savannah-grill',
+            'token' => 'raw-token-123',
+        ]));
+        $body = '403 Forbidden for key test-api-key phone 0712345678: '.$message;
+
+        Http::fake(['*' => Http::response($body, 403, ['Content-Type' => 'text/plain'])]);
+        Log::spy();
+
+        $job = new SendBookingSms($booking->id, 'raw-token-123');
+
+        try {
+            $job->handle();
+            $this->fail('Expected the SMS job to fail so the queue can retry.');
+        } catch (SmsSendFailedException) {
+            // Expected.
+        }
+
+        $log = SmsLog::where('booking_id', $booking->id)->firstOrFail();
+        $this->assertSame('failed', $log->status);
+        $this->assertSame('http_403', $log->error_code);
+        $this->assertStringContainsString('403 Forbidden', $log->error_detail);
+        $this->assertLessThanOrEqual(120, mb_strlen($log->error_detail));
+
+        foreach (['test-api-key', '0712345678', '+254712345678', 'Savannah Grill', 'raw-token-123'] as $private) {
+            $this->assertStringNotContainsString($private, $log->error_detail);
+        }
+
+        $job->failed(new SmsSendFailedException('http_403'));
+
+        Log::shouldHaveReceived('error')
+            ->once()
+            ->withArgs(function (string $message, array $context = []) use ($booking) {
+                $text = $message.' '.json_encode($context);
+
+                return $message === 'SMS booking message failed'
+                    && $context === [
+                        'booking_id' => $booking->id,
+                        'error' => SmsSendFailedException::class,
+                    ]
+                    && ! str_contains($text, 'test-api-key');
+            });
+    }
+
+    public function test_html_403_body_is_saved_as_plain_words_in_error_detail(): void
+    {
+        $this->useLive();
+        $html = '<html><head><title>403 Forbidden</title></head><body>'
+            .'<h1>403 Forbidden</h1><p>Request blocked for test-api-key</p></body></html>';
+
+        Http::fake(['*' => Http::response($html, 403, ['Content-Type' => 'text/html'])]);
+
+        $booking = $this->makeBooking();
+
+        try {
+            (new SendBookingSms($booking->id, 'raw-token-123'))->handle();
+            $this->fail('Expected the SMS job to fail so the queue can retry.');
+        } catch (SmsSendFailedException) {
+            // Expected.
+        }
+
+        $log = SmsLog::where('booking_id', $booking->id)->firstOrFail();
+        $this->assertSame('http_403', $log->error_code);
+        $this->assertStringContainsString('Request blocked', $log->error_detail);
+        $this->assertStringNotContainsString('<', $log->error_detail);
+        $this->assertStringNotContainsString('test-api-key', $log->error_detail);
+        $this->assertLessThanOrEqual(120, mb_strlen($log->error_detail));
     }
 
     public function test_connection_failure_is_recorded_as_failed_and_throws_for_retry(): void

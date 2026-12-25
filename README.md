@@ -88,7 +88,7 @@ Open `http://<that-ip>:8000` on the phone. Use **http, not https** (this is a lo
 sudo ufw allow 8000/tcp
 ```
 
-If guest links in SMS or WhatsApp must open from the phone, set `APP_URL=http://<that-ip>:8000` in `.env`.
+If guest links in WhatsApp must open from the phone, set `APP_URL=http://<that-ip>:8000` in `.env`. For SMS links, Africa's Talking rejects `localhost`, `127.0.0.1` and private LAN IP links with a 403; use a public address or tunnel for real phone links (see section 18).
 
 **Tests:** `make test` runs against `savannah_grill_test` only and never touches the development database (`savannah_grill`). It mounts `docker/env.testing` as `.env.testing` (no secrets) and `phpunit.xml` forces the test database name. The test database is created by `docker/postgres-init.sql` on a fresh database volume.
 
@@ -209,7 +209,7 @@ php artisan test
 
 With Docker, use `make test` instead (it runs against `savannah_grill_test`).
 
-Current state: 187 tests, all pass.
+Current state: 190 tests, all pass.
 
 Test database setup:
 
@@ -405,10 +405,10 @@ Messages are sent to numbers in the `254...` format. The phone helper in `app/Su
 The app has one SMS gateway interface with two drivers: `log` and `africastalking`. `SMS_MODE` in `.env` is `log`, `sandbox` or `live`.
 
 - `log` is the default. It writes the message text to `storage/logs/laravel.log` and sends nothing. No account is needed.
-- `sandbox` sends through the Africa's Talking sandbox.
-- `live` sends through the real Africa's Talking service.
+- `sandbox` sends through the Africa's Talking sandbox with username `sandbox`.
+- `live` sends through the real Africa's Talking service with `AT_USERNAME` as the username.
 
-Keys go in `.env` only: `AT_USERNAME`, `AT_API_KEY`, `AT_SENDER_ID`. Never log the API key, and never commit `.env`. In `sandbox` and `live` modes, `AT_USERNAME` and `AT_API_KEY` are required. If one of them is missing (empty or spaces only), the app sends no request and records the message as skipped with `missing_username` or `missing_api_key`. `AT_SENDER_ID` is optional: when it is empty, the SMS is sent without a `from` value. Run `php artisan sms:check` to see the mode, username, whether the API key is set (and its length), whether a sender ID is set, and whether the config is cached. It prints no secrets.
+Keys go in `.env` only: `AT_USERNAME`, `AT_API_KEY`, `AT_SENDER_ID`. Never log the API key, and never commit `.env`. In `sandbox` and `live` modes, `AT_USERNAME` and `AT_API_KEY` are required. If one of them is missing (empty or spaces only), the app sends no request and records the message as skipped with `missing_username` or `missing_api_key`. `AT_SENDER_ID` is optional: when it is empty, the SMS is sent without a `from` value. Run `php artisan sms:check` to see the mode, the request username, the endpoint host and path, whether the API key is set (and its length), whether a sender ID is set, and whether the config is cached. It prints no secrets.
 
 The diner picks **Send me reminders by**: SMS, WhatsApp or None. Staff see the same choice on the Add booking form as **Guest agreed to receive reminders by**. Nothing is sent without a choice. When the guest chooses SMS:
 
@@ -425,7 +425,7 @@ Abuse and cost control:
 - The booking form is rate limited per IP and per phone number.
 - Daily cap: `sms.daily_cap` in `config/sms.php`, default 300. After the cap, messages are skipped and one warning is written to the log for that day.
 - Each booking gets at most 3 sent SMS.
-- `sms_logs` records the booking id, type, status (`sent`, `failed`, `skipped`), provider message id, error code, error detail and created date. When Africa's Talking replies with a non-2xx HTTP code, the error detail holds only the provider's error message, cut to 120 characters, with any run of 7 or more digits replaced by `***`. It has no request data, no API key, no phone numbers and no message text.
+- `sms_logs` records the booking id, type, status (`sent`, `failed`, `skipped`), provider message id, error code, error detail and created date. When Africa's Talking replies with a non-2xx HTTP code, the error detail holds only a short plain-words reason from the JSON, plain-text or HTML reply, cut to 120 characters, with any run of 7 or more digits replaced by `***`. It has no request data, no API key, no phone numbers and no message text.
 - The owner Reports page shows **SMS sent per day** (sent messages only).
 
 ### Open an Africa's Talking account (the client pays Africa's Talking directly)
@@ -437,6 +437,7 @@ The client pays Africa's Talking directly for SMS and any sender ID fees. Prices
 3. **Register a sender ID.** In the dashboard, register an alphanumeric sender ID under the SMS sender ID section. For Kenya it must be 11 characters or fewer, with no spaces (hyphens and underscores are allowed). Registration can take time: Safaricom requests sent Monday or Thursday before noon are usually ready on Tuesday or Friday, and other networks can take 7 to 14 working days. The default sender ID only reaches Airtel Kenya. The fee is shown in the dashboard.
 4. **Top up credit.** SMS is prepaid. In the dashboard open **Billing > Top Up** and pay by M-Pesa, bank transfer or card. With low balance, sends fail with code 405.
 5. **Test in sandbox.** Set these values in `.env`:
-   `SMS_MODE=sandbox`, `AT_USERNAME=sandbox`, `AT_API_KEY=<your sandbox API key>`, `AT_SENDER_ID=<a sender ID allowed on your account>` (or leave it empty). Run `php artisan sms:check` to confirm the keys are seen.
+   `SMS_MODE=sandbox`, `AT_USERNAME=sandbox`, `AT_API_KEY=<your sandbox API key>`, `AT_SENDER_ID=<a sender ID allowed on your account>` (or leave it empty). Run `php artisan sms:check` to confirm the mode, username, endpoint host and path, and keys are seen.
    Run `php artisan queue:work`, make a test booking with SMS chosen, and check the message in the Africa's Talking simulator. Use fake guest data only. The project tests use `Http::fake()` and never call the real Africa's Talking service.
+   **Local links:** Africa's Talking rejects an SMS that contains a link with `localhost`, `127.0.0.1` or a private LAN IP. It returns a 403 HTML page. For sandbox tests on the computer, set `APP_URL=http://savannah-grill.localhost:8000`; this address is accepted and opens locally in a browser. For links that must open on a phone or in real messages, use a public HTTPS address (for example a tunnel or the live site address).
 6. **Go live.** Set `SMS_MODE=live`, `AT_USERNAME=<app username>`, `AT_API_KEY=<live API key>`, `AT_SENDER_ID=<registered sender ID>`. Keep `php artisan queue:work` and the scheduler running.
