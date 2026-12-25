@@ -20,6 +20,84 @@
 
 ## 3. Setup
 
+### Run with Docker (recommended)
+
+Works on Linux (tested on Zorin OS 18, Ubuntu based). You need Docker, Docker Compose (v2) and `make`. You do not need PHP, Composer, Node or PostgreSQL on the host.
+
+From a fresh clone:
+
+```bash
+git clone <repo-url> savannah-grill
+cd savannah-grill
+make setup
+```
+
+`make setup` does these steps:
+
+1. Copies `.env.docker.example` to `.env` if `.env` is missing. It keeps an existing `.env`.
+2. Builds the PHP 8.3 image with the needed extensions and Composer. The container user has your host UID and GID, so files it creates belong to you.
+3. Runs `composer install`.
+4. Runs `php artisan key:generate` only when `APP_KEY` in `.env` is empty. It never replaces an existing key.
+5. Installs node packages (`npm ci`) and runs `npm run build` in the node container.
+6. Starts PostgreSQL 17, waits for the health check, runs the migrations and seeds the database (tables, opening hours, demo data and `StaffUserSeeder`).
+7. Starts `web`, `app`, `queue` and `scheduler`, and builds the assets again in `node`.
+
+Open **http://localhost:8000**. If port 8000 is already used on the host, set `WEB_PORT` in `.env` to another port and use that port instead (nginx still listens on 8000 inside Docker). The owner and receptionist logins come from `.env` (`OWNER_EMAIL`, `OWNER_PASSWORD`, `RECEPTION_EMAIL`, `RECEPTION_PASSWORD`). The sample values in `.env.docker.example` are for local use only.
+
+Services in `docker-compose.yml`:
+
+| Service | What it does |
+|---|---|
+| `web` | nginx on port 8000, listening on `0.0.0.0` so phones on the same Wi-Fi can reach it. |
+| `app` | PHP 8.3 FPM (non-root user with your host UID and GID). |
+| `db` | PostgreSQL 17 with a named volume, a health check, and an init script that creates `savannah_grill` and `savannah_grill_test`. It is published on `127.0.0.1:5433` only (set `DB_FORWARD_PORT` in `.env` to change the host port). |
+| `queue` | Runs `php artisan queue:listen --tries=3`. It picks up code changes without a restart. |
+| `scheduler` | Runs `php artisan schedule:work`. |
+| `node` | Builds assets with `npm run build` and has a watch option with `npm run dev`. |
+
+Common commands:
+
+```bash
+make setup                 # first time only (keeps an existing .env and APP_KEY)
+make up                    # start all services
+make down                  # stop and remove containers (the database volume stays)
+make logs                  # follow logs from all services
+make shell                 # bash inside the app container
+make artisan cmd="migrate:status"
+make test                  # runs the tests against savannah_grill_test only
+make pint                  # checks code style
+make assets                # build CSS and JS
+make watch                 # rebuild assets while you work (Ctrl+C to stop)
+make migrate               # run new migrations
+make backup                # pg_dump into ./backups (git-ignored)
+make restore file=backups/savannah_grill-YYYYMMDD-HHMMSS.sql
+make reset                 # delete the database volume (asks for yes first)
+```
+
+**Queue and scheduler:** `make up` starts both containers. `queue` uses `queue:listen`, so it reloads changed code on the next job. `scheduler` runs the pending-booking auto-release and the 24-hour reminders. To watch only those logs, run `docker compose logs -f queue scheduler`.
+
+**Try it on a phone:** connect the phone to the same Wi-Fi as the computer. Find the Linux IP on the computer:
+
+```bash
+hostname -I
+```
+
+Open `http://<that-ip>:8000` on the phone. Use **http, not https** (this is a local development server). If the phone cannot connect and the computer uses `ufw`, allow port 8000:
+
+```bash
+sudo ufw allow 8000/tcp
+```
+
+If guest links in SMS or WhatsApp must open from the phone, set `APP_URL=http://<that-ip>:8000` in `.env`.
+
+**Tests:** `make test` runs against `savannah_grill_test` only and never touches the development database (`savannah_grill`). It mounts `docker/env.testing` as `.env.testing` (no secrets) and `phpunit.xml` forces the test database name. The test database is created by `docker/postgres-init.sql` on a fresh database volume.
+
+**Backups and restore:** `make backup` writes a timestamped SQL dump into `./backups` (ignored by git). `make restore file=backups/<file>.sql` loads it into the running database. **Keep `APP_KEY` safe and back it up with every dump.** Guest names and phone numbers are encrypted with `APP_KEY`. A database backup cannot be read without the same `APP_KEY`. Never commit `.env`; secrets (SMS keys, WhatsApp token, `APP_KEY`) come only from your local `.env` at run time. They are not copied into any image.
+
+**Database from the host (optional):** connect to `127.0.0.1` port `5433` with `DB_USERNAME` and `DB_PASSWORD` from `.env`.
+
+### Other setup (without Docker)
+
 Steps from a fresh clone:
 
 ```bash
@@ -129,6 +207,8 @@ Run the tests:
 php artisan test
 ```
 
+With Docker, use `make test` instead (it runs against `savannah_grill_test`).
+
 Current state: 187 tests, all pass.
 
 Test database setup:
@@ -189,6 +269,11 @@ How the client gets a WhatsApp Business account:
 ## 14. Folder map
 
 ```
+Dockerfile       PHP 8.3 image (non-root user, host UID/GID, extensions, Composer)
+docker-compose.yml  web, app, db, queue, scheduler and node services
+docker/          nginx config, php.ini, php-fpm pool, Postgres init script and test env template
+Makefile         setup/up/down/logs/shell/artisan/test/pint/assets/watch/migrate/backup/restore/reset
+.env.docker.example  Docker environment template (no secrets)
 docs/            scope.md (approved IN / OUT list)
 docs/designs/    approved mockups (phone and desktop screens, plus a zip of all)
 app/Http/        controllers for the booking form, staff login and owner pages
